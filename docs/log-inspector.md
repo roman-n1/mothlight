@@ -60,3 +60,38 @@ state restoration, a stable reading anchor during new arrivals, automatic pause
 on scrolling, resume, eviction and clear. Reproducible light/dark screenshots are
 produced by `InspectorReviewScreenshotsTest`. Device rendering and platform
 clipboard behavior remain separate checks.
+
+## Saved reports
+
+Add the optional saved-logs tool with an app-private archive and a host export
+action. It does not change the live recorder, save automatically, or send data
+by itself:
+
+```kotlin
+val archive = SavedLogs(privateStorage) // one instance per storage location
+val tools = mothlightTools(mothlight) {
+    tool(savedLogsTool(mothlight, archive, ::wallClockMillis, onShare = { report, json ->
+        // Save the reviewed JSON to a user-selected file or open a platform share chooser.
+        shareReviewedJson(report, json)
+    }))
+}
+```
+
+**Saved logs** can save the most recent 100 retained records, or the latest
+`ERROR` among the newest 512 with up to 12 records of context on each side.
+Reports show whether their own snapshot contains errors; “No errors” does not
+mean the entire application session had no errors. Reports capture timestamps
+and severity by default, without tags, IDs or messages. The explicit **Include
+recorded text** option adds capped host-provided tags and messages. It does not
+guarantee redaction. Open the report and review the exact JSON before choosing
+**Share**; nothing is transmitted automatically.
+
+The archive keeps at most 12 reports and 512 KiB, evicting older reports as
+needed. The host's `SavedLogStorage` should cap bytes before materializing them
+and atomically replace the previous archive. Opening or deleting an archived
+report does not modify the live feed. Read failures remain visible; they do not
+silently replace an existing archive. The Desktop sample writes private reports
+to a sibling file beside its demo database and opens the native save dialog.
+The Android sample keeps reports in app-private files and shares a copy through
+a narrowly scoped file provider and the Android Sharesheet. Host apps decide
+storage and sharing on other targets.
