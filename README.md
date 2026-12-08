@@ -51,6 +51,7 @@ samples and generated code are outside the rule. See the
 | **What did the app receive over WebSocket?** | [Observe an existing Ktor read](docs/websocket.md), with incoming frame metadata and an opt-in redacted JSON preview. |
 | **What's really in the database?** | Browse live Room 2/3 table pages, trace SQLite execution, and inspect explicitly observed DAO subscriptions. |
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
+| **Where did this action stop?** | Follow an [explicit operation timeline](docs/operation-timeline.md) across the steps the host marks. |
 | **Where is memory going?** | Keep platform memory readings visible over the app and inspect objects that outlive their expected lifetime. |
 | **What does my app need to explain?** | Add your own tools and localized tabs through the panel's plugin API. |
 

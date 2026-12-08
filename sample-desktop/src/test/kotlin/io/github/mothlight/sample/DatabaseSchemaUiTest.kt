@@ -5,8 +5,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import io.github.mothlight.*
 import io.github.mothlight.compose.*
+import io.github.mothlight.sqlite.SQLiteDatabaseSource
+import io.github.mothlight.sqlite.SqlReadExecutor
+import io.github.mothlight.sqlite.readResult
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.*
 import java.io.File
@@ -48,8 +53,41 @@ class DatabaseSchemaUiTest {
         val screenshot = File("build/reports/demo-ui/database-schema.png")
         screenshot.parentFile.mkdirs()
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", screenshot)
+        onNodeWithTag("database-schema-Indexes").performClick()
+        onNodeWithTag("database-structure-unsupported").assertIsDisplayed()
+        onNodeWithText("display_name").assertDoesNotExist()
+        runOnIdle { assertEquals(2, schemaReads); assertEquals(2, active) }
         onNodeWithTag("database-data").performClick()
         onNodeWithText("row value").assertIsDisplayed()
         runOnIdle { assertEquals(2, active) }
     }
+
+    @Test fun displaysRealIndexAndForeignKeyMetadataOnNarrowDesktop() = runDesktopComposeUiTest(width = 390, height = 780) {
+        BundledSQLiteDriver().open(":memory:").use { connection ->
+            connection.execSQL("CREATE TABLE parent (a TEXT NOT NULL, b INTEGER NOT NULL, PRIMARY KEY(a, b))")
+            connection.execSQL("CREATE TABLE child (parent_a TEXT, parent_b INTEGER, FOREIGN KEY(parent_a, parent_b) REFERENCES parent(a, b) ON DELETE CASCADE)")
+            connection.execSQL("CREATE INDEX child_lookup ON child (parent_a, parent_b DESC) WHERE parent_b > 0")
+            val source = SQLiteDatabaseSource(
+                SqlReadExecutor { sql, maxRows -> connection.prepare(sql).use { readResult(it, maxRows, it::step) } },
+                { flowOf(Unit) },
+            )
+            val tools = MothlightTools(listOf(databaseTool(source)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("child").performClick()
+            onNodeWithTag("database-schema").performClick()
+            onNodeWithTag("database-schema-Indexes").performClick().assertIsSelected()
+            onNodeWithText("child_lookup").assertIsDisplayed()
+            onNodeWithText("parent_b · DESC").assertIsDisplayed()
+            onNodeWithTag("database-schema-ForeignKeys").performClick().assertIsSelected()
+            onNodeWithText("parent_a → a").assertIsDisplayed()
+            onNodeWithText("parent_b → b").assertIsDisplayed()
+            onNodeWithText("CASCADE", substring = true).assertIsDisplayed()
+            onNodeWithText("child_lookup").assertDoesNotExist()
+            onNodeWithTag("database-data").performClick()
+            onNodeWithTag("database-schema-ForeignKeys").assertDoesNotExist()
+        }
+    }
+
 }

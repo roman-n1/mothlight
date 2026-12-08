@@ -1,0 +1,16 @@
+<resources>
+    <string name="crash_recovered_title">The app encountered an error</string>
+    <string name="crash_process_exited_title">The app stopped unexpectedly</string>
+    <string name="crash_review_hint">You can review and share a report, or continue without sharing.</string>
+    <string name="crash_preview">Review report</string>
+    <string name="crash_continue">Continue</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_cancel_share">Cancel</string>
+    <string name="crash_kind_recovered">Recovered error</string>
+    <string name="crash_kind_process_exited">Process exited</string>
+    <string name="crash_kind_field">Event: %1$s</string>
+    <string name="crash_category_field">Category: %1$s</string>
+    <string name="crash_time_field">Time (UTC): %1$s</string>
+    <string name="crash_log_excerpt">Log excerpt</string>
+    <string name="crash_log_excerpt_truncated">… (excerpt shortened)</string>
+</resources>
