@@ -59,10 +59,10 @@ class SavedLogsUiTest {
             }
             onNodeWithTag("saved-logs-back").performClick()
             onNodeWithTag("saved-logs-filter-NoErrors").performScrollTo().performClick()
-            onNodeWithTag("saved-logs-status:${error.id}").assertDoesNotExist()
+            onNodeWithTag("saved-logs-status:${error.id}", useUnmergedTree = true).assertDoesNotExist()
             val reportList = onNodeWithTag("saved-logs-list")
-            reportList.performScrollToNode(hasTestTag("saved-logs-status:${clean.id}"))
-            onNodeWithTag("saved-logs-status:${clean.id}").assertTextEquals("No errors")
+            reportList.performScrollToNode(hasTestTag("saved-logs-report:${clean.id}"))
+            onNodeWithTag("saved-logs-status:${clean.id}", useUnmergedTree = true).assertTextEquals("No errors")
             onNodeWithTag("saved-logs-report:${clean.id}").performClick()
             onNodeWithTag("saved-logs-delete").performClick()
             onNodeWithTag("saved-logs-confirm-delete").performClick()
