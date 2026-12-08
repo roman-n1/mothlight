@@ -61,6 +61,20 @@ fun createMemoryOverlayView(
     setContent { theme { MemoryUsageOverlay(mothlight, source = source) } }
 }
 
+/**
+ * Attach as the last, match-parent child of a bounded host FrameLayout. Only the
+ * visible badge handles dragging; make the host Activity/Fragment own this view.
+ */
+@JvmOverloads
+fun createFloatingMemoryOverlayView(
+    context: Context,
+    mothlight: Mothlight,
+    source: io.github.mothlight.memory.MemorySource = io.github.mothlight.memory.PlatformMemorySource,
+): ComposeView = ComposeView(context).apply {
+    setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+    setContent { DefaultMothlightTheme { FloatingMemoryOverlay(mothlight, source = source) } }
+}
+
 @Composable
 private fun DefaultMothlightTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(), content = content)

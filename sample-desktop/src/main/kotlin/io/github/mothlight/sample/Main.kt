@@ -95,7 +95,7 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
                     }
                 }
             }
-            MemoryUsageOverlay(demo.mothlight, Modifier.padding(horizontal = 12.dp))
+            FloatingMemoryOverlay(demo.mothlight)
         }
     }
 
