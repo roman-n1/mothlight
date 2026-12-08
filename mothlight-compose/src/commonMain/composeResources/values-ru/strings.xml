@@ -175,6 +175,12 @@
     <string name="room_subscription_upstream_failed">Ошибка источника</string>
     <string name="room_subscription_collector_failed">Ошибка потребителя</string>
     <string name="room_subscription_paused">Наблюдение остановлено: запись приостановлена</string>
+    <string name="operation_report_preview">Просмотреть отчёт об операции</string>
+    <string name="operation_report_hint">Экспортируется только эта операция. Проверьте JSON перед отправкой.</string>
+    <string name="operation_report_labels">Включить названия операции и шагов</string>
+    <string name="operation_report_share">Поделиться проверенным отчётом</string>
+    <string name="operation_report_cancel">Отмена</string>
+    <string name="operation_report_share_failed">Не удалось передать отчёт.</string>
     <string name="operation_timeline_title">Операции</string>
     <string name="operation_timeline_hint">Показаны только операции, которые явно записало приложение.</string>
     <string name="operation_timeline_empty">Нет записанных операций.</string>

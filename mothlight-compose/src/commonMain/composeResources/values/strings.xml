@@ -175,6 +175,12 @@
     <string name="room_subscription_upstream_failed">Source failed</string>
     <string name="room_subscription_collector_failed">Collector failed</string>
     <string name="room_subscription_paused">Observation stopped: recording paused</string>
+    <string name="operation_report_preview">Review operation report</string>
+    <string name="operation_report_hint">Only this operation is exported. Review the exact JSON before sharing.</string>
+    <string name="operation_report_labels">Include operation and step labels</string>
+    <string name="operation_report_share">Share reviewed report</string>
+    <string name="operation_report_cancel">Cancel</string>
+    <string name="operation_report_share_failed">Could not share the report.</string>
     <string name="operation_timeline_title">Operations</string>
     <string name="operation_timeline_hint">Only operations explicitly recorded by the app are shown.</string>
     <string name="operation_timeline_empty">No operations recorded.</string>
