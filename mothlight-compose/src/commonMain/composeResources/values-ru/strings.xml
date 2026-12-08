@@ -82,6 +82,14 @@
     <string name="memory_mib">МиБ</string>
     <string name="memory_gib">ГиБ</string>
     <string name="memory_percent">%</string>
+    <string name="memory_corner_top_left">Верхний левый угол</string>
+    <string name="memory_corner_top_right">Верхний правый угол</string>
+    <string name="memory_corner_bottom_left">Нижний левый угол</string>
+    <string name="memory_corner_bottom_right">Нижний правый угол</string>
+    <string name="memory_move_top_left">Переместить в верхний левый угол</string>
+    <string name="memory_move_top_right">Переместить в верхний правый угол</string>
+    <string name="memory_move_bottom_left">Переместить в нижний левый угол</string>
+    <string name="memory_move_bottom_right">Переместить в нижний правый угол</string>
     <string name="resize_panel">Изменить размер дебаг-панели</string>
     <string name="panel_options">Настройки панели</string>
     <string name="http_resize">Изменить ширину списка и деталей</string>

@@ -5,29 +5,38 @@ It starts off, is independent of event recording, and is not reset by `clear()`.
 Each Mothlight instance owns its setting. No global registry or architecture
 framework is involved.
 
-Place one overlay at the application boundary so it remains visible after the
-panel closes. The panel exposes the setting; it does not insert a system window.
+Place the floating overlay once at the application boundary, above the host
+navigation. It stays in the same corner when screens change or the debug panel
+closes; it is not an operating-system window.
 
 ```kotlin
 Box(Modifier.fillMaxSize()) {
     AppContent()
-    MemoryUsageOverlay(mothlight, Modifier.align(Alignment.TopEnd))
+    FloatingMemoryOverlay(mothlight)
 }
 ```
 
-Import `io.github.mothlight.compose.MemoryUsageOverlay`. The host controls the
-position and when this composable is present. Remove it while its screen is
-inactive. Polling starts immediately when enabled, repeats every second, and
-stops when disabled or removed from composition. No history is retained and no
-application scope is created. Reading runs on an injectable worker dispatcher.
+Import `io.github.mothlight.compose.FloatingMemoryOverlay`. The badge starts
+in the lower right, follows a drag within the available host bounds, then snaps
+to the closest corner. It avoids safe-drawing insets and can take explicit
+window insets from a host that already handles them. Only the badge captures
+drag gestures; the rest of the overlay does not handle pointer input. Mount
+one instance per host window. Corner placement survives screen changes and
+turning the widget off and back on while this root is mounted.
+
+The badge prefers a measured process footprint or resident memory, where
+available. When only a heap reading is available, the label explicitly says
+**Heap** rather than presenting it as total application memory. A reading
+starts immediately when enabled, updates once a second, and stops when the
+overlay is disabled or removed. No history is retained.
 
 For a native Android Views application, add
-`createMemoryOverlayView(context, mothlight)` to the host layout, for example
-as the last child of a `FrameLayout` with top/end gravity and wrap-content size.
-Import it from `io.github.mothlight.android`. The view needs a view-tree lifecycle
-owner just like `createMothlightView`. It disposes its composition on detach;
-remove it while the host screen is inactive. No Compose source/compiler plugin
-is required in the consuming application.
+`createFloatingMemoryOverlayView(context, mothlight)` as the last match-parent
+child of a bounded root `FrameLayout`. Both this helper and the fixed
+`createMemoryOverlayView` need a view-tree lifecycle owner. They dispose
+the composition on detach. No Compose plugin is required by the using app.
+The existing fixed `MemoryUsageOverlay` is still available for custom position
+or for displaying several metrics separately.
 
 ## Persistence
 
@@ -52,13 +61,18 @@ asynchronous persistence in the host. Programmatic control uses
 
 | Platform | Available metrics |
 | --- | --- |
-| Android | ART heap used/limit; allocated native heap |
+| Android | Current-process RSS from `/proc/self/status` when readable; ART heap used/limit; allocated native heap |
 | JVM | Managed heap used/limit; JVM non-heap (metaspace/code cache, not all native allocations) |
 | JVM on Linux | Additionally current-process resident memory from `/proc/self/status` |
 | JVM on Windows | Heap and non-heap; process working set requires a host adapter |
 | JVM on macOS | Heap and non-heap; no built-in process footprint reader |
 | iOS | Current-process physical footprint via Mach; no invented JVM heap or limit |
 | JS / Wasm | Explicit unavailable message; no portable process-memory API used |
+
+RSS is the Linux kernel’s approximate resident set for the current process; it
+includes resident shared mappings and is not PSS or total device memory. If the
+Android process cannot read valid RSS, this metric is absent. See the [Linux
+kernel’s procfs documentation](https://www.kernel.org/doc/html/latest/filesystems/proc.html).
 
 Heap, native/non-heap and process metrics overlap or measure different things.
 They are displayed separately and **must not be added**. Child/helper processes

@@ -82,6 +82,14 @@
     <string name="memory_mib">MiB</string>
     <string name="memory_gib">GiB</string>
     <string name="memory_percent">%</string>
+    <string name="memory_corner_top_left">Top left</string>
+    <string name="memory_corner_top_right">Top right</string>
+    <string name="memory_corner_bottom_left">Bottom left</string>
+    <string name="memory_corner_bottom_right">Bottom right</string>
+    <string name="memory_move_top_left">Move to top left</string>
+    <string name="memory_move_top_right">Move to top right</string>
+    <string name="memory_move_bottom_left">Move to bottom left</string>
+    <string name="memory_move_bottom_right">Move to bottom right</string>
     <string name="resize_panel">Resize debug panel</string>
     <string name="panel_options">Panel options</string>
     <string name="http_resize">Resize request list and details</string>
