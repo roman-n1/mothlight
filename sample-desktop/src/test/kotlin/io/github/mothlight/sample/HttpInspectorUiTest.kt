@@ -12,6 +12,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.text.AnnotatedString
 import io.github.mothlight.*
 import io.github.mothlight.compose.*
+import java.util.Locale
 import kotlin.test.*
 
 @Suppress("DEPRECATION")
@@ -121,6 +122,42 @@ class HttpInspectorUiTest {
         onNodeWithTag("http-tab-Response").assertIsSelected()
         onNodeWithTag("http-back").performClick()
         assertEquals(firstVisible, onNodeWithTag("http-row-10").fetchSemanticsNode().boundsInRoot.top)
+    }
+
+    @Test fun compareCapturedRequestsAndDiscardBaselineOnClear() {
+        val previousLocale = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            runDesktopComposeUiTest(width = 420, height = 860) {
+                val mothlight = reviewFixture()
+                val state = MothlightPanelState()
+                setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), state = state) } }
+                onNodeWithTag("http-row-3").performClick()
+                onNodeWithTag("http-set-baseline").performClick()
+                onNodeWithTag("http-compare").assertDoesNotExist()
+                onNodeWithTag("http-back").performClick()
+                onNodeWithTag("http-baseline-prompt").assertTextContains("#3", substring = true)
+                onNodeWithTag("http-row-4").performClick()
+                onNodeWithTag("http-compare").performClick()
+                onNodeWithTag("http-compare-status-baseline").assertTextContains("201", substring = true)
+                onNodeWithTag("http-compare-status-current").assertTextContains("500", substring = true)
+                onNodeWithTag("http-compare-request-body-current").performScrollTo().assertTextEquals("Body not captured")
+                onNodeWithTag("http-compare-response-result").performScrollTo().assertTextEquals("Recorded text differs")
+                onNodeWithTag("http-compare").performClick()
+                onNodeWithTag("http-comparison").assertDoesNotExist()
+                onNodeWithTag("http-back").performClick()
+                onNodeWithTag("http-clear").performClick()
+                onNodeWithTag("http-baseline-prompt").assertDoesNotExist()
+                val freshId = runOnIdle {
+                    mothlight.network.recordStart("GET", "https://example.com/fresh", emptyMap(), CapturedBody.NotCaptured, 9000)
+                }
+                onNodeWithTag("http-row-$freshId").performClick()
+                onNodeWithTag("http-set-baseline").assertIsDisplayed()
+                onNodeWithTag("http-compare").assertDoesNotExist()
+            }
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
     }
 
     @Test fun optionsControlMemoryAndGlobalClear() = runDesktopComposeUiTest(width = 420, height = 860) {

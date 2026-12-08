@@ -46,3 +46,15 @@ tests cover wide/narrow navigation, filters, local/global clear, pane resizing,
 JSON branches, state restoration and a fake clipboard that verifies masking
 without accessing the system clipboard. Platform compilation does not establish
 physical-device rendering or platform clipboard behavior.
+
+## Compare two recorded requests
+
+Open one request and select **Use as comparison baseline**, then select another request and
+open **Compare**. The comparison shows both recorded URLs and methods, outcomes,
+durations, header counts, and whether the captured request and response body text
+matches. Missing or omitted bodies cannot be compared. Matching recorded text
+does not imply the original payloads matched: capture and redaction may have
+removed data. This view never resends either request or enables body capture.
+
+The baseline remains available while its request is in the bounded history. Clear
+it from the request list or open the baseline request to remove it.
