@@ -13,6 +13,8 @@ dependencies {
     implementation("io.github.roman-n1.mothlight:mothlight-okhttp:$mothlightVersion")
     implementation("io.github.roman-n1.mothlight:mothlight-room:$mothlightVersion")
     implementation("io.github.roman-n1.mothlight:mothlight-room3:$mothlightVersion")
+    implementation("io.github.roman-n1.mothlight:mothlight-rxjava2:$mothlightVersion")
+    implementation("io.github.roman-n1.mothlight:mothlight-rxjava3:$mothlightVersion")
 }
 
 application { mainClass.set("MainKt") }

@@ -8,8 +8,11 @@ import io.github.mothlight.DatabaseForeignKeyAction
 import io.github.mothlight.DatabaseForeignKeyTarget
 import io.github.mothlight.DatabaseIndexKey
 import io.github.mothlight.DatabaseStructure
+import io.github.mothlight.Mothlight
+import io.github.mothlight.RoomSubscriptionStatus
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.test.*
 import kotlin.test.*
@@ -26,6 +29,8 @@ data class ItemNote(@PrimaryKey val id: Int, val itemId: Int)
 @Dao interface ItemDao {
     @Insert suspend fun insert(item: Item)
     @Query("UPDATE items SET name = :name WHERE id = 1") suspend fun rename(name: String)
+    @Query("SELECT name FROM items ORDER BY id") fun observeNames(): Flow<List<String>>
+    @Query("SELECT name FROM items ORDER BY id") suspend fun readNames(): List<String>
 }
 @Database(entities = [Item::class, ItemNote::class], version = 1, exportSchema = false)
 abstract class TestDatabase : RoomDatabase() { abstract fun items(): ItemDao }
@@ -43,6 +48,34 @@ class RoomDatabaseSourceTest {
             assertTrue(byId.steps.any { "SEARCH" in it }, byId.toString())
             assertTrue(byName.steps.any { "SCAN" in it }, byName.toString())
             assertFalse(byName.steps.any { "private" in it })
+        } finally { db.close() }
+    }
+
+    @Test fun observesDaoFlowWithoutTreatingPlainReadsAsSubscriptions() = runTest {
+        val db = Room.inMemoryDatabaseBuilder<TestDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
+        try {
+            val mothlight = Mothlight().apply { setEnabled(true) }
+            val dao = db.items()
+            dao.insert(Item(1, "before-private", "private"))
+            val names = Channel<List<String>>()
+            val observed = mothlight.roomSubscriptions.observe("Item names", dao.observeNames())
+            assertEquals(listOf("before-private"), dao.readNames())
+            assertTrue(mothlight.roomSubscriptions.snapshot.value.records.isEmpty())
+            val job = backgroundScope.launch { observed.collect { names.send(it) } }
+            assertEquals(listOf("before-private"), names.receive())
+            val first = mothlight.roomSubscriptions.snapshot.value.records.single()
+            assertEquals(RoomSubscriptionStatus.Active, first.status)
+            assertEquals(1L, first.emissions)
+            dao.rename("after-private")
+            assertEquals(listOf("after-private"), names.receive())
+            job.cancelAndJoin()
+            val final = mothlight.roomSubscriptions.snapshot.value.records.single()
+            assertEquals(first.id, final.id)
+            assertEquals(RoomSubscriptionStatus.Cancelled, final.status)
+            assertEquals(2L, final.emissions)
+            assertFalse(final.toString().contains("private"))
         } finally { db.close() }
     }
 
