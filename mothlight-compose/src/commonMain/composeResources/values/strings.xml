@@ -175,4 +175,20 @@
     <string name="room_subscription_upstream_failed">Source failed</string>
     <string name="room_subscription_collector_failed">Collector failed</string>
     <string name="room_subscription_paused">Observation stopped: recording paused</string>
+    <string name="operation_timeline_title">Operations</string>
+    <string name="operation_timeline_hint">Only operations explicitly recorded by the app are shown.</string>
+    <string name="operation_timeline_empty">No operations recorded.</string>
+    <string name="operation_timeline_summary">#%1$s · %2$s</string>
+    <string name="operation_timeline_unnamed">Unnamed</string>
+    <string name="operation_timeline_latest">Latest milestone: +%1$s ms</string>
+    <string name="operation_timeline_elapsed">Elapsed: %1$s ms</string>
+    <string name="operation_timeline_more">Earlier milestones omitted: %1$s</string>
+    <string name="operation_timeline_no_steps">No milestones recorded.</string>
+    <string name="operation_timeline_step">%1$s · +%2$s ms</string>
+    <string name="operation_timeline_running">Running</string>
+    <string name="operation_timeline_started">Started</string>
+    <string name="operation_timeline_succeeded">Succeeded</string>
+    <string name="operation_timeline_failed">Failed</string>
+    <string name="operation_timeline_skipped">Skipped</string>
+    <string name="operation_timeline_cancelled">Cancelled</string>
 </resources>

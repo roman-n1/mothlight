@@ -1,0 +1,125 @@
+package io.github.mothlight.compose
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import io.github.mothlight.*
+import io.github.mothlight.compose.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+/** Opt-in host diagnostics; no operation is observed unless its handle is explicitly used. */
+fun operationTimelineTool(timeline: OperationTimeline, id: String = "operations"): MothlightTool =
+    MothlightTool(id, { stringResource(Res.string.operation_timeline_title) }) { modifier ->
+        OperationTimelineContent(timeline, modifier)
+    }
+
+private sealed interface OperationTimelineDestination {
+    data object List : OperationTimelineDestination
+    data class Details(val id: OperationId) : OperationTimelineDestination
+}
+
+@Composable
+private fun OperationTimelineContent(timeline: OperationTimeline, modifier: Modifier) {
+    val operations by timeline.operations.collectAsState()
+    var destination by remember(timeline) {
+        mutableStateOf<OperationTimelineDestination>(OperationTimelineDestination.List)
+    }
+    val selected = when (val current = destination) {
+        OperationTimelineDestination.List -> emptyList()
+        is OperationTimelineDestination.Details -> operations.filter { it.id == current.id }
+    }
+    when {
+        selected.isEmpty() -> {
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(Res.string.operation_timeline_hint), style = MaterialTheme.typography.bodySmall)
+                if (operations.isEmpty()) Text(stringResource(Res.string.operation_timeline_empty))
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("operation-list")) {
+                    items(operations.asReversed(), key = { it.id.value }) { operation ->
+                        Column(
+                            Modifier.fillMaxWidth().testTag("operation-row:${operation.id.value}").clickable {
+                                destination = OperationTimelineDestination.Details(operation.id)
+                            }.padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            OperationSummary(operation)
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+        else -> OperationDetails(selected.single(), modifier) {
+            destination = OperationTimelineDestination.List
+        }
+    }
+}
+
+@Composable
+private fun OperationSummary(operation: OperationSnapshot) {
+    Text(
+        stringResource(Res.string.operation_timeline_summary, operation.id.value.toString(),
+            operation.label.ifBlank { stringResource(Res.string.operation_timeline_unnamed) }),
+        style = MaterialTheme.typography.titleSmall,
+    )
+    Text(stringResource(operation.status.label()), style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun OperationDetails(operation: OperationSnapshot, modifier: Modifier, onBack: () -> Unit) {
+    Column(modifier.testTag("operation-details:${operation.id.value}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("operation-back")) {
+            Text(stringResource(Res.string.previous))
+        }
+        OperationSummary(operation)
+        Text(
+            stringResource(
+                if (operation.status == OperationStatus.Running) Res.string.operation_timeline_latest
+                else Res.string.operation_timeline_elapsed,
+                operation.elapsedMillis.toString(),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (operation.droppedStepCount > 0) {
+            Text(stringResource(Res.string.operation_timeline_more, operation.droppedStepCount.toString()),
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (operation.steps.isEmpty()) Text(stringResource(Res.string.operation_timeline_no_steps))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("operation-steps")) {
+            items(operation.steps, key = { it.sequence }) { step ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(step.label.ifBlank { stringResource(Res.string.operation_timeline_unnamed) })
+                    Text(
+                        stringResource(Res.string.operation_timeline_step,
+                            stringResource(step.outcome.label()), step.elapsedMillis.toString()),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+private fun OperationStatus.label() = when (this) {
+    OperationStatus.Running -> Res.string.operation_timeline_running
+    OperationStatus.Succeeded -> Res.string.operation_timeline_succeeded
+    OperationStatus.Failed -> Res.string.operation_timeline_failed
+    OperationStatus.Cancelled -> Res.string.operation_timeline_cancelled
+}
+
+private fun OperationStepOutcome.label() = when (this) {
+    OperationStepOutcome.Started -> Res.string.operation_timeline_started
+    OperationStepOutcome.Succeeded -> Res.string.operation_timeline_succeeded
+    OperationStepOutcome.Failed -> Res.string.operation_timeline_failed
+    OperationStepOutcome.Skipped -> Res.string.operation_timeline_skipped
+    OperationStepOutcome.Cancelled -> Res.string.operation_timeline_cancelled
+}
