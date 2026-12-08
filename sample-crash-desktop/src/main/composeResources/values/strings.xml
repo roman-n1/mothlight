@@ -1,0 +1,7 @@
+<resources>
+    <string name="demo_crash_host_title">Supervised crash demo</string>
+    <string name="demo_crash_host_hint">This window belongs to a separate demo process. The supervisor can open its own screen if this process fails.</string>
+    <string name="demo_crash_host_button">Terminate demo process</string>
+    <string name="demo_crash_report_title">Mothlight crash report</string>
+    <string name="demo_crash_launch_failed">The demo process could not start. No crash was observed.</string>
+</resources>

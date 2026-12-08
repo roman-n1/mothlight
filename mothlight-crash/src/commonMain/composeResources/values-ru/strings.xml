@@ -1,0 +1,16 @@
+<resources>
+    <string name="crash_recovered_title">В приложении произошла ошибка</string>
+    <string name="crash_process_exited_title">Приложение неожиданно завершилось</string>
+    <string name="crash_review_hint">Можно просмотреть и отправить отчёт или продолжить без отправки.</string>
+    <string name="crash_preview">Просмотреть отчёт</string>
+    <string name="crash_continue">Продолжить</string>
+    <string name="crash_share">Поделиться</string>
+    <string name="crash_cancel_share">Отмена</string>
+    <string name="crash_kind_recovered">Обработанная ошибка</string>
+    <string name="crash_kind_process_exited">Процесс завершился</string>
+    <string name="crash_kind_field">Событие: %1$s</string>
+    <string name="crash_category_field">Категория: %1$s</string>
+    <string name="crash_time_field">Время (UTC): %1$s</string>
+    <string name="crash_log_excerpt">Фрагмент журнала</string>
+    <string name="crash_log_excerpt_truncated">… (фрагмент сокращён)</string>
+</resources>

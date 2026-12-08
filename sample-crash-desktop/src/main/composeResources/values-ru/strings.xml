@@ -1,0 +1,7 @@
+<resources>
+    <string name="demo_crash_host_title">Демо аварийного завершения</string>
+    <string name="demo_crash_host_hint">Это окно принадлежит отдельному процессу. При сбое наблюдатель откроет свой экран.</string>
+    <string name="demo_crash_host_button">Аварийно завершить демо</string>
+    <string name="demo_crash_report_title">Отчёт о сбое Mothlight</string>
+    <string name="demo_crash_launch_failed">Не удалось запустить демонстрационный процесс. Сбой не зарегистрирован.</string>
+</resources>
