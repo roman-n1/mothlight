@@ -86,7 +86,22 @@ selected; schema reads carry the panel marker to exclude them from SQL traces.
 Types are SQLite declarations, not inferred types of stored values. NOT NULL is
 the declared flag; a primary key does not necessarily set that flag in SQLite.
 See [SQLite PRAGMA documentation](https://www.sqlite.org/pragma.html#pragma_table_xinfo).
-Indexes, foreign keys and creation SQL are outside this first schema view.
+### Indexes and foreign keys
+
+From **Schema**, open **Indexes** or **Foreign keys**. Indexes show their
+origin, uniqueness, whether they only cover part of the table, and their
+ordered key terms. An expression is labeled without capturing its SQL.
+Foreign keys show the referenced table, ordered column pairs and declared
+update/delete actions. An omitted target column is shown as an implicit
+primary key; Mothlight does not guess which column SQLite will use.
+
+SQLite, Room 2 and Room 3 provide the metadata through generated, bounded
+read-only queries. Truncation is explicit. The view does not collect index
+predicates, creation SQL, default values or row data, and does not say
+whether foreign key enforcement is enabled on the app's connection.
+Custom sources can implement `DatabaseSource.structure(table)`; otherwise
+the new sections display that metadata is unavailable. See [SQLite's PRAGMA
+reference](https://www.sqlite.org/pragma.html#pragma_index_list).
 
 ## SQL trace
 
