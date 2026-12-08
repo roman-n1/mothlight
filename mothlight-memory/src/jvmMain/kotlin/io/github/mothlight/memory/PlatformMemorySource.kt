@@ -18,11 +18,8 @@ actual fun readMemorySnapshot(): MemorySnapshot {
 private fun processResidentBytes(): MemoryReading = try {
     val os = System.getProperty("os.name").orEmpty().lowercase()
     when {
-        os.contains("linux") -> File("/proc/self/status").useLines { lines ->
-            val line = lines.firstOrNull { it.startsWith("VmRSS:") } ?: return@useLines MemoryReading.Unavailable
-            val kb = line.removePrefix("VmRSS:").trim().removeSuffix("kB").trim().toLongOrNull()
-                ?: return@useLines MemoryReading.Unavailable
-            if (kb >= 0 && kb <= Long.MAX_VALUE / 1024) MemoryReading.Bytes(kb * 1024) else MemoryReading.Unavailable
+        os.contains("linux") -> File("/proc/self/status").bufferedReader().use { reader ->
+            parseProcessResidentStatus(reader::read)
         }
         else -> MemoryReading.Unavailable
     }
