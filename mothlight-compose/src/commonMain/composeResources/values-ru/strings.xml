@@ -37,6 +37,15 @@
     <string name="database_foreign_key_mapping">%1$s → %2$s</string>
     <string name="database_foreign_key_implicit_pk">первичный ключ по умолчанию</string>
     <string name="database_foreign_key_actions">При обновлении: %1$s · При удалении: %2$s</string>
+    <string name="database_plan_tab">План запроса</string>
+    <string name="database_plan_scope">Текущий план шаблонного поиска по равенству. Запросы и значения приложения не используются; время выполнения не измеряется.</string>
+    <string name="database_plan_column">Выберите столбец</string>
+    <string name="database_plan_run">Показать текущий план</string>
+    <string name="database_plan_no_columns">Нет доступных столбцов для поиска.</string>
+    <string name="database_plan_no_steps">SQLite не вернула шагов плана.</string>
+    <string name="database_plan_failed">Не удалось прочитать текущий план запроса.</string>
+    <string name="database_plan_truncated">Часть сведений о плане сокращена или не показана.</string>
+    <string name="database_plan_column_limit">Доступны только первые столбцы: объём сведений о схеме ограничен.</string>
     <string name="database_schema_hint">Объявленные свойства колонок · значения по умолчанию и выражения опущены</string>
     <string name="database_schema_unsupported">Этот источник базы данных не предоставляет схему.</string>
     <string name="database_schema_truncated">Показаны первые 512 колонок.</string>

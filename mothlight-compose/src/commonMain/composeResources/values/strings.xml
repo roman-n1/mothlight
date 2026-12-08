@@ -37,6 +37,15 @@
     <string name="database_foreign_key_mapping">%1$s → %2$s</string>
     <string name="database_foreign_key_implicit_pk">implicit primary key</string>
     <string name="database_foreign_key_actions">On update: %1$s · On delete: %2$s</string>
+    <string name="database_plan_tab">Query plan</string>
+    <string name="database_plan_scope">Current plan for a generated equality lookup. No app query or values are used; no timings are measured.</string>
+    <string name="database_plan_column">Choose a column</string>
+    <string name="database_plan_run">Show current plan</string>
+    <string name="database_plan_no_columns">No columns are available for a lookup.</string>
+    <string name="database_plan_no_steps">SQLite returned no plan steps.</string>
+    <string name="database_plan_failed">Could not read the current query plan.</string>
+    <string name="database_plan_truncated">Some plan details were shortened or omitted.</string>
+    <string name="database_plan_column_limit">Only the first columns are available; schema metadata is limited.</string>
     <string name="database_schema_hint">Declared column metadata · default values and expressions omitted</string>
     <string name="database_schema_unsupported">This database source does not provide schema metadata.</string>
     <string name="database_schema_truncated">Showing the first 512 columns.</string>

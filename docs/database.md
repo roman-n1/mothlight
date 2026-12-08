@@ -103,6 +103,20 @@ Custom sources can implement `DatabaseSource.structure(table)`; otherwise
 the new sections display that metadata is unavailable. See [SQLite's PRAGMA
 reference](https://www.sqlite.org/pragma.html#pragma_index_list).
 
+## Current lookup plan
+
+Choose a table and **Query plan**, pick a column, and select **Show current plan**.
+SQLite and both Room adapters explain a generated lookup on the selected database:
+`SELECT 1 FROM main.<table> WHERE <table>.<column> = ? LIMIT 1`. The placeholder is
+unbound. The inspector does not run the lookup, read row values, replay an app
+query, or claim which plan a historical statement used. This is not a timing
+measurement: SQLite's [plan descriptions](https://sqlite.org/eqp.html) depend on
+its current schema and version. Mothlight shows bounded descriptions in SQLite's
+order and keeps this diagnostic out of the SQL trace.
+
+Custom database sources can opt in with `DatabaseLookupPlanner`: this is a
+separate capability, not a requirement for implementing `DatabaseSource`.
+
 ## SQL trace
 
 Wrap an AndroidX SQLiteDriver with `TracingSQLiteDriver` before giving it to

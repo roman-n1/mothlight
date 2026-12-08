@@ -31,6 +31,21 @@ data class ItemNote(@PrimaryKey val id: Int, val itemId: Int)
 abstract class TestDatabase : RoomDatabase() { abstract fun items(): ItemDao }
 
 class RoomDatabaseSourceTest {
+    @Test fun explainsLookupOnTheAppOwnedDatabase() = runTest {
+        val db = Room.inMemoryDatabaseBuilder<TestDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
+        try {
+            db.items().insert(Item(1, "item", "private"))
+            val source = RoomDatabaseSource(db)
+            val byId = source.explainLookup("items", "id")
+            val byName = source.explainLookup("items", "name")
+            assertTrue(byId.steps.any { "SEARCH" in it }, byId.toString())
+            assertTrue(byName.steps.any { "SCAN" in it }, byName.toString())
+            assertFalse(byName.steps.any { "private" in it })
+        } finally { db.close() }
+    }
+
     @Test fun actualRoomInvalidationRefreshesVisibleRows() = runTest {
         val db = Room.inMemoryDatabaseBuilder<TestDatabase>()
             .setDriver(BundledSQLiteDriver())
