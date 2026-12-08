@@ -52,6 +52,11 @@ class SQLiteDatabaseSource(
         return DatabaseSchema.Available(columns, truncated = result.rows.size > 512)
     }
 
+    override suspend fun structure(table: String): DatabaseStructure {
+        require(table in tables()) { "Unknown table" }
+        return readDatabaseStructure(table, ::read)
+    }
+
     override suspend fun page(table: String, limit: Int, offset: Int): DatabasePage {
         require(limit > 0); require(offset >= 0)
         require(table in tables()) { "Unknown table" }
