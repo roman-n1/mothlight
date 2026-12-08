@@ -1,0 +1,13 @@
+<resources>
+    <string name="demo_crash_host_title">Supervised crash demo</string>
+    <string name="demo_crash_host_hint">Try a handled error without closing this demo, terminate only the isolated demo process, or close normally.</string>
+    <string name="demo_crash_host_button">Terminate demo process</string>
+    <string name="demo_crash_report_title">Mothlight crash report</string>
+    <string name="demo_crash_launch_failed">The demo process could not start. No crash was observed.</string>
+    <string name="demo_crash_handled_button">Show a handled error</string>
+    <string name="demo_crash_close_button">Close normally</string>
+    <string name="demo_crash_confirm_title">Terminate the demo process?</string>
+    <string name="demo_crash_confirm_hint">This will terminate only this isolated demo. The supervisor will open a separate report. Nothing is sent.</string>
+    <string name="demo_crash_confirm_button">Terminate demo</string>
+    <string name="demo_crash_cancel_button">Cancel</string>
+</resources>
