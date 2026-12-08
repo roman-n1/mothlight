@@ -49,7 +49,7 @@ samples and generated code are outside the rule. See the
 | --- | --- |
 | **What went over the wire?** | Inspect HTTP traffic through Ktor or OkHttp/Retrofit, with redacted headers and optional JSON capture. |
 | **What did the app receive over WebSocket?** | [Observe an existing Ktor read](docs/websocket.md), with incoming frame metadata and an opt-in redacted JSON preview. |
-| **What's really in the database?** | Browse live Room 2/3 table pages and trace SQLite execution. |
+| **What's really in the database?** | Browse live Room 2/3 table pages, trace SQLite execution, and inspect explicitly observed DAO subscriptions. |
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
 | **Where is memory going?** | Keep platform memory readings visible over the app and inspect objects that outlive their expected lifetime. |
 | **What does my app need to explain?** | Add your own tools and localized tabs through the panel's plugin API. |
@@ -194,6 +194,10 @@ The default panel includes the SQL tool. Attach a Room database with
 [database and SQL guide](docs/database.md) for Room 2/3, SQLite
 tracing and native Android.
 
+Use the [Room subscriptions tool](docs/room-subscriptions.md) to distinguish live
+DAO Flow, RxJava Observable and RxJava Flowable subscribers from individual SQL
+executions. This tool and the RxJava adapters are opt-in.
+
 The [extraction inventory](docs/extraction-roadmap.md) tracks other tools from the
 original panel and distinguishes shipped capabilities from remaining work.
 
@@ -283,6 +287,7 @@ redacted data; it is not an authenticated replay facility.
 | `mothlight-sqlite` | SQLiteDriver tracing and read-only table source | No |
 | `mothlight-room` | Room 2 live database adapter (Android/JVM/iOS) | No |
 | `mothlight-room3` | Room 3 live database adapter (Android/JVM/iOS) | No |
+| `mothlight-rxjava2` / `mothlight-rxjava3` | Optional Room Observable and Flowable adapters (Android/JVM) | No |
 | `mothlight-android` | View factory for Activities and Fragments | No Compose source/compiler required |
 | `sample-desktop` | Reading app with live DEV HTTPS, persistent Room subscriptions/bookmarks and a resizable debug dock | Demo |
 | `sample-android` | Native Android Views + Retrofit demo, synthetic responses | No |

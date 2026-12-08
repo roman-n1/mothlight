@@ -11,13 +11,18 @@ class Mothlight(capacity: Int = 200, redactor: Redactor = Redactor(), memoryOver
     val logs = ProbeFeed<LogEntry>(capacity) { enabled.value }
     val sql = SqlTraceRecorder(capacity, enabled = { enabled.value })
     val startup = StartupTrace(capacity) { enabled.value }
-    fun setEnabled(value: Boolean) { network.setEnabled(value) }
+    val roomSubscriptions = RoomSubscriptions(capacity)
+    fun setEnabled(value: Boolean) {
+        roomSubscriptions.setEnabled(value)
+        network.setEnabled(value)
+    }
     fun clear() {
         network.clear()
         webSockets.clear()
         logs.clear()
         sql.clear()
         startup.clear()
+        roomSubscriptions.clear()
     }
 }
 
