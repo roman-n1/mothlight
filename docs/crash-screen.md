@@ -38,13 +38,18 @@ report; it does not restart a process on its own.
 
 ## Desktop demo: observe a real process exit
 
-Run `./gradlew :sample-crash-desktop:run`. The supervisor starts only the known
-demo JVM, using tokenized arguments and no shell. Its own screen is not opened
-while the child is running. In the demo window select **Terminate demo
-process**. That isolated child halts with a nonzero status; the still-running
-supervisor opens the custom report screen without relaunching the child. A
-normal close exits without a crash report. A launch failure is not a crash.
-Dismiss the report with Continue or by closing it. The OS/window manager may
+Run `./gradlew :sample-crash-desktop:run`. The supervisor starts only the known,
+isolated demo JVM with tokenized arguments and no shell. Nothing crashes on
+launch. The demo provides three controls:
+
+- **Show a handled error** throws and catches a synthetic exception and opens
+  the crash screen in the child itself. **Continue** returns to its controls.
+- **Terminate demo process** opens a confirmation first. **Cancel** leaves the
+  demo running. Confirming halts only the isolated child; the still-running
+  supervisor opens its own crash screen without relaunching the child.
+- **Close normally** ends the demo and supervisor without a crash report.
+
+Dismiss the external report with Continue or by closing it. The OS/window manager may
 control the focus or keep its own dialog on top. If an OS crash dialog delays
 the child exit, the supervisor cannot show a confirmed exit until the OS
 reports it. Earlier notice would require an explicit signal from the host or

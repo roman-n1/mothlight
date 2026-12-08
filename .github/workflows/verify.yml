@@ -68,7 +68,7 @@ jobs:
       - name: Execute web runtime contracts
         run: ./gradlew :mothlight-core:jsNodeTest :mothlight-core:wasmJsNodeTest :mothlight-ktor:jsNodeTest :mothlight-ktor:wasmJsNodeTest --continue
       - name: Verify desktop example and panel integration
-        run: ./gradlew :sample-desktop:test :mothlight-crash:jvmTest :sample-crash-desktop:classes
+        run: ./gradlew :sample-desktop:test :mothlight-crash:jvmTest :sample-crash-desktop:test
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -12,6 +12,8 @@ dependencies {
     implementation("org.jetbrains.compose.components:components-resources:1.12.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    testImplementation(kotlin("test"))
+    testImplementation("org.jetbrains.compose.ui:ui-test:1.12.2")
 }
 compose.desktop {
     application {
