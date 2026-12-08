@@ -211,4 +211,20 @@
     <string name="room_subscription_upstream_failed">Ошибка источника</string>
     <string name="room_subscription_collector_failed">Ошибка потребителя</string>
     <string name="room_subscription_paused">Наблюдение остановлено: запись приостановлена</string>
+    <string name="operation_timeline_title">Операции</string>
+    <string name="operation_timeline_hint">Показаны только операции, которые явно записало приложение.</string>
+    <string name="operation_timeline_empty">Нет записанных операций.</string>
+    <string name="operation_timeline_summary">№%1$s · %2$s</string>
+    <string name="operation_timeline_unnamed">Без названия</string>
+    <string name="operation_timeline_latest">Последний этап: +%1$s мс</string>
+    <string name="operation_timeline_elapsed">Длительность: %1$s мс</string>
+    <string name="operation_timeline_more">Пропущено ранних этапов: %1$s</string>
+    <string name="operation_timeline_no_steps">Нет записанных этапов.</string>
+    <string name="operation_timeline_step">%1$s · +%2$s мс</string>
+    <string name="operation_timeline_running">Выполняется</string>
+    <string name="operation_timeline_started">Начат</string>
+    <string name="operation_timeline_succeeded">Успешно</string>
+    <string name="operation_timeline_failed">Не удалось</string>
+    <string name="operation_timeline_skipped">Пропущен</string>
+    <string name="operation_timeline_cancelled">Отменено</string>
 </resources>
