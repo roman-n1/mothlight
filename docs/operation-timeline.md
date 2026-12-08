@@ -50,3 +50,26 @@ values, exception messages or actual screen state. Inputs are bounded. Older
 operations and steps fall out of the retained history; the tool labels omitted
 steps. Nothing is collected automatically, persisted or sent. Include and call
 the tool only in builds where you want these diagnostics.
+
+## Share one operation
+
+Pass a host share action if users should be able to export a report:
+
+```kotlin
+tool(operationTimelineTool(timeline, onShare = { reviewedJson ->
+    // Open the app's share chooser or save a user-selected file.
+    shareReviewedJson(reviewedJson)
+}))
+```
+
+Open an operation and choose **Review operation report**. The report contains
+only its current snapshot: local ID, result, elapsed offsets, recent steps
+and the number omitted. Labels are excluded by default. If users explicitly
+include them, they can review the exact text before sharing. Timelines may
+contain developer-provided labels and the tool does not guarantee their
+redaction. The preview stays frozen if the operation continues in the
+background; reopening it collects a new snapshot. Cancel shares nothing.
+
+The application owns the destination. Mothlight does not send, persist, export
+nearby log lines, record wall-clock timestamps, or link other operations by
+timing.

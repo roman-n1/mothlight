@@ -31,6 +31,7 @@ class OperationTimelineUiTest {
             setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools = tools) } }
             onNodeWithTag("operation-row:${failed.id.value}").performClick()
             onNodeWithTag("operation-details:${failed.id.value}").assertIsDisplayed()
+            onNodeWithTag("operation-report-open").assertDoesNotExist()
             onNodeWithText("Cached rows kept").assertIsDisplayed()
             onNodeWithText("Fresh cache committed").assertDoesNotExist()
 

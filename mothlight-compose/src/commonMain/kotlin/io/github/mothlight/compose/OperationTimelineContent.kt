@@ -18,8 +18,23 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Opt-in host diagnostics; no operation is observed unless its handle is explicitly used. */
 fun operationTimelineTool(timeline: OperationTimeline, id: String = "operations"): MothlightTool =
+    operationTool(timeline, id, OperationSharing.Unavailable)
+
+/** Offers an explicit preview and passes exactly the reviewed JSON to the host on confirmation. */
+fun operationTimelineTool(
+    timeline: OperationTimeline,
+    onShare: (String) -> Unit,
+    id: String = "operations",
+): MothlightTool = operationTool(timeline, id, OperationSharing.Host(onShare))
+
+private sealed interface OperationSharing {
+    data object Unavailable : OperationSharing
+    data class Host(val share: (String) -> Unit) : OperationSharing
+}
+
+private fun operationTool(timeline: OperationTimeline, id: String, sharing: OperationSharing): MothlightTool =
     MothlightTool(id, { stringResource(Res.string.operation_timeline_title) }) { modifier ->
-        OperationTimelineContent(timeline, modifier)
+        OperationTimelineContent(timeline, sharing, modifier)
     }
 
 private sealed interface OperationTimelineDestination {
@@ -28,7 +43,7 @@ private sealed interface OperationTimelineDestination {
 }
 
 @Composable
-private fun OperationTimelineContent(timeline: OperationTimeline, modifier: Modifier) {
+private fun OperationTimelineContent(timeline: OperationTimeline, sharing: OperationSharing, modifier: Modifier) {
     val operations by timeline.operations.collectAsState()
     var destination by remember(timeline) {
         mutableStateOf<OperationTimelineDestination>(OperationTimelineDestination.List)
@@ -57,7 +72,7 @@ private fun OperationTimelineContent(timeline: OperationTimeline, modifier: Modi
                 }
             }
         }
-        else -> OperationDetails(selected.single(), modifier) {
+        else -> OperationDetails(selected.single(), sharing, modifier) {
             destination = OperationTimelineDestination.List
         }
     }
@@ -74,12 +89,13 @@ private fun OperationSummary(operation: OperationSnapshot) {
 }
 
 @Composable
-private fun OperationDetails(operation: OperationSnapshot, modifier: Modifier, onBack: () -> Unit) {
+private fun OperationDetails(operation: OperationSnapshot, sharing: OperationSharing, modifier: Modifier, onBack: () -> Unit) {
     Column(modifier.testTag("operation-details:${operation.id.value}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.testTag("operation-back")) {
             Text(stringResource(Res.string.previous))
         }
         OperationSummary(operation)
+        if (sharing is OperationSharing.Host) OperationReportButton(operation, sharing.share)
         Text(
             stringResource(
                 if (operation.status == OperationStatus.Running) Res.string.operation_timeline_latest
