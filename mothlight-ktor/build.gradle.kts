@@ -22,6 +22,7 @@ kotlin {
         commonMain.dependencies {
             api(project(":mothlight-core"))
             api("io.ktor:ktor-client-core:3.6.1")
+            api("io.ktor:ktor-websockets:3.6.1")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

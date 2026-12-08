@@ -7,6 +7,7 @@ class Mothlight(capacity: Int = 200, redactor: Redactor = Redactor(), memoryOver
     val memoryOverlay = MemoryOverlaySettings(memoryOverlayStore)
     val network = NetworkInspector(capacity, redactor)
     val enabled: StateFlow<Boolean> = network.enabled
+    val webSockets = WebSocketTrace(capacity, redactor) { enabled.value }
     val logs = ProbeFeed<LogEntry>(capacity) { enabled.value }
     val sql = SqlTraceRecorder(capacity, enabled = { enabled.value })
     val startup = StartupTrace(capacity) { enabled.value }
@@ -17,6 +18,7 @@ class Mothlight(capacity: Int = 200, redactor: Redactor = Redactor(), memoryOver
     }
     fun clear() {
         network.clear()
+        webSockets.clear()
         logs.clear()
         sql.clear()
         startup.clear()
