@@ -31,9 +31,12 @@ class DemoSession(databaseFile: File = defaultDatabaseFile(), engine: HttpClient
     val databaseSource = RoomDatabaseSource(database)
     internal val savedLogs = SavedLogs(DesktopSavedLogStorage(databaseFile.absoluteFile.toPath().resolveSibling("${databaseFile.name}.mothlight-logs.json")))
     private val dao = database.reader()
-    val articles = dao.articles().stateIn(scope, SharingStarted.Eagerly, emptyList())
-    val publications = dao.publications().stateIn(scope, SharingStarted.Eagerly, emptyList())
-    val bookmarks = dao.bookmarks().stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val articles = mothlight.roomSubscriptions
+        .observe("ReaderDao.articles", dao.articles()).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val publications = mothlight.roomSubscriptions
+        .observe("ReaderDao.publications", dao.publications()).stateIn(scope, SharingStarted.Eagerly, emptyList())
+    val bookmarks = mothlight.roomSubscriptions
+        .observe("ReaderDao.bookmarks", dao.bookmarks()).stateIn(scope, SharingStarted.Eagerly, emptyList())
     private val mutableBusy = MutableStateFlow(false)
     val busy = mutableBusy.asStateFlow()
     private val mutableError = MutableStateFlow(false)

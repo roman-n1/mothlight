@@ -1,5 +1,7 @@
 package io.github.mothlight.sample
 
+import io.github.mothlight.RoomSubscriptionKind
+import io.github.mothlight.RoomSubscriptionStatus
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlin.io.path.createTempDirectory
@@ -14,10 +16,23 @@ class ReaderSessionTest {
             try {
                 first.initialize()
                 withTimeout(10_000) { first.articles.first { it.size == 6 } }
+                val beforeRoomSubscriptions = withTimeout(10_000) {
+                    first.mothlight.roomSubscriptions.snapshot.first { snap ->
+                        snap.records.size == 3 && snap.records.all { it.emissions > 0L }
+                    }
+                }
+                assertEquals(setOf("ReaderDao.articles", "ReaderDao.publications", "ReaderDao.bookmarks"),
+                    beforeRoomSubscriptions.records.map { it.label }.toSet())
+                assertTrue(beforeRoomSubscriptions.records.all {
+                    it.kind == RoomSubscriptionKind.Flow && it.status == RoomSubscriptionStatus.Active
+                })
+                val beforeBookmarks = beforeRoomSubscriptions.records.single { it.label == "ReaderDao.bookmarks" }
                 first.toggleSubscription("city")
                 first.toggleBookmark(3)
                 withTimeout(10_000) { first.publications.first { it.any { row -> row.id == "city" && row.subscribed } } }
                 withTimeout(10_000) { first.bookmarks.first { it.any { row -> row.articleId == 3L } } }
+                val afterBookmarks = first.mothlight.roomSubscriptions.snapshot.value.records.single { it.id == beforeBookmarks.id }
+                assertTrue(afterBookmarks.emissions > beforeBookmarks.emissions)
                 first.refresh()
                 assertFalse(first.error.value)
                 assertTrue(first.bookmarks.value.any { it.articleId == 3L })

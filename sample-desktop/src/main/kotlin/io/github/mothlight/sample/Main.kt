@@ -45,6 +45,7 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
     val tools = remember(demo, ownerFrame, exportTitle) {
         mothlightTools(demo.mothlight) {
             tool(databaseTool(demo.databaseSource))
+            tool(roomSubscriptionsTool(demo.mothlight))
             tool(savedLogsTool(demo.mothlight, demo.savedLogs, System::currentTimeMillis, { report, json ->
                 exportDesktopSavedLogs(ownerFrame, exportTitle, report, json)
             }))
