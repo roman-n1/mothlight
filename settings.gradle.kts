@@ -11,3 +11,5 @@ include(":mothlight-sqlite", ":mothlight-room", ":mothlight-room3")
 include(":mothlight-memory")
 
 include(":mothlight-rxjava2", ":mothlight-rxjava3")
+
+include(":mothlight-crash", ":sample-crash-desktop")

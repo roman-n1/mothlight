@@ -10,6 +10,7 @@ import io.github.mothlight.compose.*
 import kotlinx.coroutines.*
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -18,7 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import io.github.mothlight.*
 import io.github.mothlight.android.createMothlightView
-import io.github.mothlight.android.createMemoryOverlayView
+import io.github.mothlight.android.createFloatingMemoryOverlayView
 import io.github.mothlight.okhttp.MothlightInterceptor
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -78,7 +79,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
-        layout.addView(createMemoryOverlayView(this, mothlight))
         layout.addView(createMothlightView(this, mothlight, tools, panelState), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         ViewCompat.setOnApplyWindowInsetsListener(layout) { view, windowInsets ->
             val insets = windowInsets.getInsets(
@@ -91,7 +91,12 @@ class MainActivity : ComponentActivity() {
             mothlight.startup.mark("first_layout", SystemClock.elapsedRealtime())
             demoLog(LogLevel.INFO, "Startup", "Inspector layout is ready")
         }
-        setContentView(layout)
+        val root = FrameLayout(this).apply {
+            addView(layout, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(createFloatingMemoryOverlayView(this@MainActivity, mothlight),
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        setContentView(root)
     }
     private fun request() {
         pending?.cancel()
