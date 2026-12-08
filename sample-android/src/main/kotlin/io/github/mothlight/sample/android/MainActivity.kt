@@ -27,6 +27,7 @@ import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Retrofit
 import retrofit2.http.GET
+import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
 /** Native Android Views + Retrofit. No Compose plugin or composable functions in this app. */
@@ -56,7 +57,11 @@ class MainActivity : ComponentActivity() {
             .setDriver(TracingSQLiteDriver(BundledSQLiteDriver(), mothlight.sql, { mothlight.enabled.value }))
             .setQueryCoroutineContext(Dispatchers.IO).build()
         mothlight.startup.mark("room_configured", SystemClock.elapsedRealtime())
-        val tools = MothlightTools(defaultMothlightTools(mothlight).entries + databaseTool(RoomDatabaseSource(database)))
+        val savedLogs = SavedLogs(AndroidSavedLogStorage(File(filesDir, "mothlight-logs.json")))
+        val tools = mothlightTools(mothlight) {
+            tool(databaseTool(RoomDatabaseSource(database)))
+            tool(savedLogsTool(mothlight, savedLogs, System::currentTimeMillis, { _, json -> shareSavedLogs(json) }))
+        }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val requestButton = Button(this).apply {
             setText(R.string.mock_request)

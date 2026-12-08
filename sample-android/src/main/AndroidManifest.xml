@@ -1,5 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:theme="@style/SampleTheme" android:label="Mothlight" android:allowBackup="false" android:localeConfig="@xml/locales">
+        <provider
+            android:name=".DemoLogFileProvider"
+            android:authorities="${applicationId}.mothlight-log-exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mothlight_log_exports" />
+        </provider>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>

@@ -12,6 +12,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.mothlight.compose.*
 import io.github.mothlight.sample.resources.*
+import java.awt.Frame
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -19,12 +20,12 @@ fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "Лист · Mothlight demo",
         state = rememberWindowState(width = 1240.dp, height = 900.dp)) {
         var dark by remember { mutableStateOf(false) }
-        DemoTheme(dark) { ReaderApp(dark, { dark = !dark }) }
+        DemoTheme(dark) { ReaderApp(dark, { dark = !dark }, ownerFrame = window) }
     }
 }
 
 @Composable
-internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession = remember { DemoSession() }) {
+internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession = remember { DemoSession() }, ownerFrame: Frame? = null) {
     val scope = rememberCoroutineScope()
     val panelState = remember { MothlightPanelState() }
     val dockState = remember { MothlightDockState() }
@@ -40,9 +41,13 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
     var selectedArticle by remember { mutableStateOf<Article?>(null) }
     DisposableEffect(demo) { onDispose { demo.close() } }
     LaunchedEffect(demo) { demo.firstFrame(); demo.initialize() }
-    val tools = remember(demo) {
+    val exportTitle = stringResource(Res.string.saved_log_export_title)
+    val tools = remember(demo, ownerFrame, exportTitle) {
         mothlightTools(demo.mothlight) {
             tool(databaseTool(demo.databaseSource))
+            tool(savedLogsTool(demo.mothlight, demo.savedLogs, System::currentTimeMillis, { report, json ->
+                exportDesktopSavedLogs(ownerFrame, exportTitle, report, json)
+            }))
         }
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
