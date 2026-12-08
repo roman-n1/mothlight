@@ -43,6 +43,8 @@ private sealed interface PageState {
     data class Ready(val page: DatabasePage, val delta: DatabaseDelta) : PageState
 }
 
+private enum class DatabaseSection { Data, Schema, QueryPlan }
+
 @Composable
 private fun DatabaseContent(source: DatabaseSource, modifier: Modifier) {
     val browser = remember(source) { DatabaseBrowser(source) }
@@ -63,19 +65,29 @@ private fun DatabaseContent(source: DatabaseSource, modifier: Modifier) {
                 TablePicker(state.names, table) { selected = TableSelection.Chosen(it) }
                 if (table in state.names) {
                     key(source, table) {
-                        var showSchema by remember { mutableStateOf(false) }
+                        var section by remember { mutableStateOf(DatabaseSection.Data) }
                         var offset by remember { mutableStateOf(0) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = !showSchema, onClick = { showSchema = false },
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = section == DatabaseSection.Data, onClick = { section = DatabaseSection.Data },
                                 modifier = Modifier.testTag("database-data"),
                                 label = { Text(stringResource(Res.string.database_data)) })
-                            FilterChip(selected = showSchema, onClick = { showSchema = true },
+                            FilterChip(selected = section == DatabaseSection.Schema, onClick = { section = DatabaseSection.Schema },
                                 modifier = Modifier.testTag("database-schema"),
                                 label = { Text(stringResource(Res.string.database_schema)) })
+                            if (source is DatabaseLookupPlanner) {
+                                FilterChip(selected = section == DatabaseSection.QueryPlan, onClick = { section = DatabaseSection.QueryPlan },
+                                    modifier = Modifier.testTag("database-plan"),
+                                    label = { Text(stringResource(Res.string.database_plan_tab)) })
+                            }
                         }
-                        if (showSchema) DatabaseSchemaContent(browser, table, Modifier.weight(1f))
-                        else key(offset) {
-                            DatabasePageContent(source, browser, table, offset, { offset = it }, Modifier.weight(1f))
+                        when (section) {
+                            DatabaseSection.Data -> key(offset) {
+                                DatabasePageContent(source, browser, table, offset, { offset = it }, Modifier.weight(1f))
+                            }
+                            DatabaseSection.Schema -> DatabaseSchemaContent(browser, table, Modifier.weight(1f))
+                            DatabaseSection.QueryPlan -> if (source is DatabaseLookupPlanner) {
+                                DatabasePlanContent(browser, source, table, Modifier.weight(1f))
+                            }
                         }
                     }
                 }
