@@ -179,4 +179,19 @@
     <string name="http_comparison_body_matches">Recorded text matches</string>
     <string name="http_comparison_body_differs">Recorded text differs</string>
     <string name="http_comparison_body_unavailable">Both bodies must be captured to compare their text.</string>
+    <string name="room_subscriptions">Room subscriptions</string>
+    <string name="room_subscriptions_hint">One entry per observed Room subscription. Query results and bind values are not recorded.</string>
+    <string name="room_subscriptions_empty">No observed subscriptions. Collect a wrapped DAO stream to see it here.</string>
+    <string name="room_subscriptions_recording_paused">Recording is off. Only new subscriptions started after recording resumes will appear.</string>
+    <string name="room_subscription_identity">#%1$s · %2$s</string>
+    <string name="room_subscription_emissions">Values observed: %1$s</string>
+    <string name="room_subscription_flow">Flow</string>
+    <string name="room_subscription_rx_observable">RxJava Observable</string>
+    <string name="room_subscription_rx_flowable">RxJava Flowable</string>
+    <string name="room_subscription_active">Active</string>
+    <string name="room_subscription_completed">Completed</string>
+    <string name="room_subscription_cancelled">Cancelled</string>
+    <string name="room_subscription_upstream_failed">Source failed</string>
+    <string name="room_subscription_collector_failed">Collector failed</string>
+    <string name="room_subscription_paused">Observation stopped: recording paused</string>
 </resources>
