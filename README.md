@@ -48,6 +48,7 @@ samples and generated code are outside the rule. See the
 | Follow the question | Find the evidence |
 | --- | --- |
 | **What went over the wire?** | Inspect HTTP traffic through Ktor or OkHttp/Retrofit, with redacted headers and optional JSON capture. |
+| **What did the app receive over WebSocket?** | [Observe an existing Ktor read](docs/websocket.md), with incoming frame metadata and an opt-in redacted JSON preview. |
 | **What's really in the database?** | Browse live Room 2/3 table pages and trace SQLite execution. |
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
 | **Where is memory going?** | Keep platform memory readings visible over the app and inspect objects that outlive their expected lifetime. |

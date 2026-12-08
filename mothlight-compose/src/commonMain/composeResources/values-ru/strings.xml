@@ -160,4 +160,16 @@
     <string name="http_comparison_body_matches">Записанный текст совпадает</string>
     <string name="http_comparison_body_differs">Записанный текст отличается</string>
     <string name="http_comparison_body_unavailable">Для сравнения текста нужны обе записи тела.</string>
+    <string name="websocket_tool">WebSocket</string>
+    <string name="websocket_hint">Входящие кадры, полученные приложением. Размер указан без служебных данных протокола.</string>
+    <string name="websocket_empty">Входящих кадров пока нет.</string>
+    <string name="websocket_unnamed_session">Сессия без названия</string>
+    <string name="websocket_frame_summary">№%1$s · %2$s · %3$s Б</string>
+    <string name="websocket_show_preview">Показать очищенный JSON</string>
+    <string name="websocket_hide_preview">Скрыть JSON</string>
+    <string name="websocket_text">Текст</string>
+    <string name="websocket_binary">Двоичные данные</string>
+    <string name="websocket_close">Закрытие</string>
+    <string name="websocket_ping">Ping</string>
+    <string name="websocket_pong">Pong</string>
 </resources>
