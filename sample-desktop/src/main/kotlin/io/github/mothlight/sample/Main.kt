@@ -43,6 +43,7 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
     val tools = remember(demo) {
         mothlightTools(demo.mothlight) {
             tool(databaseTool(demo.databaseSource))
+            tool(roomSubscriptionsTool(demo.mothlight))
         }
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
