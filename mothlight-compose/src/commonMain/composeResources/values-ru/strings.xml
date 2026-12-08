@@ -1,4 +1,5 @@
 <resources>
+    <string name="panel_tool_picker">Инструменты: %1$s</string>
     <string name="clear_all">Очистить всё</string>
     <string name="pause">Пауза записи</string>
     <string name="record">Начать запись</string>
@@ -163,4 +164,19 @@
     <string name="startup_last_mark">%1$s мс · последняя метка</string>
     <string name="startup_empty">Метки запуска пока не записаны.</string>
     <string name="database_scroll_columns">Листайте вбок, чтобы увидеть остальные колонки</string>
+    <string name="http_baseline_prompt">Запись №%1$s выбрана. Откройте другой запрос</string>
+    <string name="http_clear_baseline">Сбросить</string>
+    <string name="http_set_baseline">Выбрать для сравнения</string>
+    <string name="http_unset_baseline">Убрать из сравнения</string>
+    <string name="http_compare_with">Сравнить с записью №%1$s</string>
+    <string name="http_back_to_details">Назад к деталям</string>
+    <string name="http_comparison_title">Сравнение записанных запросов</string>
+    <string name="http_comparison_scope">Сравниваются только записи с замаскированными значениями. Исходные запросы могли отличаться.</string>
+    <string name="http_comparison_baseline">Первая запись №%1$s</string>
+    <string name="http_comparison_current">Текущая запись №%1$s</string>
+    <string name="http_comparison_headers">Число записанных заголовков</string>
+    <string name="http_comparison_body_captured">Текст записан</string>
+    <string name="http_comparison_body_matches">Записанный текст совпадает</string>
+    <string name="http_comparison_body_differs">Записанный текст отличается</string>
+    <string name="http_comparison_body_unavailable">Для сравнения текста нужны обе записи тела.</string>
 </resources>

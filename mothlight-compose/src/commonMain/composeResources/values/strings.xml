@@ -1,4 +1,5 @@
 <resources>
+    <string name="panel_tool_picker">Tools: %1$s</string>
     <string name="clear_all">Clear all</string>
     <string name="pause">Pause recording</string>
     <string name="record">Start recording</string>
@@ -163,4 +164,19 @@
     <string name="startup_last_mark">%1$s ms · last mark</string>
     <string name="startup_empty">No startup marks yet.</string>
     <string name="database_scroll_columns">Swipe sideways for more columns</string>
+    <string name="http_baseline_prompt">Baseline #%1$s · select another request</string>
+    <string name="http_clear_baseline">Clear</string>
+    <string name="http_set_baseline">Use as comparison baseline</string>
+    <string name="http_unset_baseline">Remove comparison baseline</string>
+    <string name="http_compare_with">Compare with #%1$s</string>
+    <string name="http_back_to_details">Back to details</string>
+    <string name="http_comparison_title">Compare recorded requests</string>
+    <string name="http_comparison_scope">Only recorded, redacted values are compared. Original traffic may differ.</string>
+    <string name="http_comparison_baseline">Baseline #%1$s</string>
+    <string name="http_comparison_current">Current #%1$s</string>
+    <string name="http_comparison_headers">Recorded header count</string>
+    <string name="http_comparison_body_captured">Text captured</string>
+    <string name="http_comparison_body_matches">Recorded text matches</string>
+    <string name="http_comparison_body_differs">Recorded text differs</string>
+    <string name="http_comparison_body_unavailable">Both bodies must be captured to compare their text.</string>
 </resources>
