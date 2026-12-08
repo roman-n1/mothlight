@@ -12,6 +12,7 @@ interface DatabaseSource {
     suspend fun tables(): List<String>
     suspend fun page(table: String, limit: Int, offset: Int): DatabasePage
     suspend fun schema(table: String): DatabaseSchema = DatabaseSchema.Unsupported
+    suspend fun structure(table: String): DatabaseStructure = DatabaseStructure.Unsupported
     fun changes(): Flow<Unit>
 }
 
@@ -24,4 +25,5 @@ class DatabaseBrowser(private val source: DatabaseSource) {
     fun tables(): Flow<List<String>> = changes().map { source.tables() }
     fun page(table: String, limit: Int = 50, offset: Int = 0): Flow<DatabasePage> = changes().map { source.page(table, limit, offset) }
     fun schema(table: String): Flow<DatabaseSchema> = changes().map { source.schema(table) }
+    fun structure(table: String): Flow<DatabaseStructure> = changes().map { source.structure(table) }
 }

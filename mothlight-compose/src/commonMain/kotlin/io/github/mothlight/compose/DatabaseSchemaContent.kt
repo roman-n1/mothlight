@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
@@ -20,8 +21,38 @@ private sealed interface SchemaState {
     data class Ready(val schema: DatabaseSchema) : SchemaState
 }
 
+internal enum class SchemaSection { Columns, Indexes, ForeignKeys }
+
 @Composable
 internal fun DatabaseSchemaContent(browser: DatabaseBrowser, table: String, modifier: Modifier) {
+    var section by remember(browser, table) { mutableStateOf(SchemaSection.Columns) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SchemaSection.entries.forEach { item ->
+                FilterChip(
+                    selected = section == item,
+                    onClick = { section = item },
+                    modifier = Modifier.testTag("database-schema-${item.name}"),
+                    label = {
+                        Text(stringResource(when (item) {
+                            SchemaSection.Columns -> Res.string.database_schema_columns
+                            SchemaSection.Indexes -> Res.string.database_schema_indexes
+                            SchemaSection.ForeignKeys -> Res.string.database_schema_foreign_keys
+                        }))
+                    },
+                )
+            }
+        }
+        when (section) {
+            SchemaSection.Columns -> DatabaseColumnsContent(browser, table, Modifier.weight(1f))
+            SchemaSection.Indexes, SchemaSection.ForeignKeys ->
+                DatabaseStructureContent(browser, table, section, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DatabaseColumnsContent(browser: DatabaseBrowser, table: String, modifier: Modifier) {
     val state by produceState<SchemaState>(SchemaState.Loading, browser, table) {
         value = SchemaState.Loading
         browser.schema(table).catch { value = SchemaState.Failed }.collect { value = SchemaState.Ready(it) }
