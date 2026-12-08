@@ -28,9 +28,11 @@ internal fun NetworkContent(mothlight: Mothlight, modifier: Modifier) {
     val state = LocalPanelState.current.http(mothlight.network)
     val transactions by mothlight.network.transactions.collectAsState()
     val selected = selectedTransaction(transactions, state.selection)
+    val baseline = selectedTransaction(transactions, state.baseline)
     LaunchedEffect(transactions) {
         state.retainJson(transactions.map { it.id }.toSet())
         if (selected == RequestDetails.Prompt) state.selection = NetworkSelection.Unselected
+        if (baseline == RequestDetails.Prompt) state.updateBaseline(NetworkSelection.Unselected)
     }
     BoxWithConstraints(modifier) {
         val wide = maxWidth >= 840.dp
@@ -42,18 +44,24 @@ internal fun NetworkContent(mothlight: Mothlight, modifier: Modifier) {
                         RequestDetails.Prompt -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(stringResource(Res.string.select_request), style = MaterialTheme.typography.bodyMedium)
                         }
-                        is RequestDetails.Ready -> HttpDetails(selected.transaction, state, false, Modifier.fillMaxSize())
+                        is RequestDetails.Ready -> HttpDetails(selected.transaction, state, baseline, false, Modifier.fillMaxSize())
                     }
-                }, content = { HttpList(mothlight, transactions, state, Modifier.fillMaxSize()) })
+                }, content = { HttpList(mothlight, transactions, state, baseline, Modifier.fillMaxSize()) })
         } else when (selected) {
-            RequestDetails.Prompt -> HttpList(mothlight, transactions, state, Modifier.fillMaxSize())
-            is RequestDetails.Ready -> HttpDetails(selected.transaction, state, true, Modifier.fillMaxSize())
+            RequestDetails.Prompt -> HttpList(mothlight, transactions, state, baseline, Modifier.fillMaxSize())
+            is RequestDetails.Ready -> HttpDetails(selected.transaction, state, baseline, true, Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun HttpList(mothlight: Mothlight, transactions: List<NetworkTransaction>, state: HttpPanelState, modifier: Modifier) {
+private fun HttpList(
+    mothlight: Mothlight,
+    transactions: List<NetworkTransaction>,
+    state: HttpPanelState,
+    baseline: RequestDetails,
+    modifier: Modifier,
+) {
     val rows = remember(transactions, state.query, state.filter) { filterHttp(transactions, state.query, state.filter) }
     val scope = rememberCoroutineScope()
     val enabled by mothlight.enabled.collectAsState()
@@ -74,6 +82,15 @@ private fun HttpList(mothlight: Mothlight, transactions: List<NetworkTransaction
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.http_count, rows.size.toString(), transactions.size.toString()), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
             TextButton(onClick = mothlight.network::clear, enabled = transactions.isNotEmpty(), modifier = Modifier.testTag("http-clear")) { Text(stringResource(Res.string.http_clear)) }
+        }
+        if (baseline is RequestDetails.Ready) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.http_baseline_prompt, baseline.transaction.sequenceNumber.toString()),
+                    Modifier.weight(1f).testTag("http-baseline-prompt"), style = MaterialTheme.typography.labelMedium)
+                TextButton(onClick = { state.updateBaseline(NetworkSelection.Unselected) }, modifier = Modifier.testTag("http-clear-baseline")) {
+                    Text(stringResource(Res.string.http_clear_baseline))
+                }
+            }
         }
         if (rows.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -106,7 +123,13 @@ private fun HttpList(mothlight: Mothlight, transactions: List<NetworkTransaction
 }
 
 @Composable
-private fun HttpDetails(tx: NetworkTransaction, state: HttpPanelState, narrow: Boolean, modifier: Modifier) {
+private fun HttpDetails(
+    tx: NetworkTransaction,
+    state: HttpPanelState,
+    baseline: RequestDetails,
+    narrow: Boolean,
+    modifier: Modifier,
+) {
     Column(modifier.testTag("http-details").padding(horizontal = if (narrow) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (narrow) TextButton(onClick = { state.selection = NetworkSelection.Unselected }, modifier = Modifier.testTag("http-back")) { Text(stringResource(Res.string.http_back)) }
@@ -118,6 +141,24 @@ private fun HttpDetails(tx: NetworkTransaction, state: HttpPanelState, narrow: B
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             CopyRecordedText(stringResource(Res.string.http_copy_url), tx.url, "http-copy-url")
             CopyRecordedText(stringResource(Res.string.http_copy_curl), buildCurlCommand(tx), "http-copy-curl")
+        }
+        if (baseline is RequestDetails.Ready && baseline.transaction.id != tx.id) {
+            TextButton(onClick = { state.comparisonOpen = !state.comparisonOpen }, modifier = Modifier.testTag("http-compare")) {
+                Text(if (state.comparisonOpen) stringResource(Res.string.http_back_to_details)
+                    else stringResource(Res.string.http_compare_with, baseline.transaction.sequenceNumber.toString()))
+            }
+            if (state.comparisonOpen) {
+                HttpComparisonContent(baseline.transaction, tx, Modifier.fillMaxWidth().weight(1f))
+                return@Column
+            }
+        } else if (baseline is RequestDetails.Ready) {
+            TextButton(onClick = { state.updateBaseline(NetworkSelection.Unselected) }, modifier = Modifier.testTag("http-unset-baseline")) {
+                Text(stringResource(Res.string.http_unset_baseline))
+            }
+        } else {
+            TextButton(onClick = { state.updateBaseline(NetworkSelection.Request(tx.id)) }, modifier = Modifier.testTag("http-set-baseline")) {
+                Text(stringResource(Res.string.http_set_baseline))
+            }
         }
         PrimaryTabRow(selectedTabIndex = state.detailTab.ordinal) {
             HttpDetailTab.entries.forEach { tab ->
@@ -244,7 +285,7 @@ private fun HttpStatus(status: Status, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun httpDurationLabel(status: Status): String = if (status == Status.InProgress) "—"
+internal fun httpDurationLabel(status: Status): String = if (status == Status.InProgress) "—"
     else stringResource(Res.string.duration_ms, durationText(status))
 
 @Composable

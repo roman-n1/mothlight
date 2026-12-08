@@ -1,8 +1,6 @@
 package io.github.mothlight.compose
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,11 +8,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.mothlight.Mothlight
 import io.github.mothlight.compose.resources.*
@@ -60,24 +61,69 @@ fun MothlightPanel(
                     }
                 }
             }
-            val toolTabs: @Composable () -> Unit = {
-                tools.entries.forEach { tool ->
-                    FilterChip(selected = selectedId == tool.id, onClick = { state.selectTool(tool.id) },
-                        label = { Text(tool.title()) })
-                }
-            }
-            if (tools.entries.size <= 5) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { toolTabs() }
-            } else {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    toolTabs()
-                }
-            }
+            PanelToolSelector(tools, selectedId, state::selectTool)
             HorizontalDivider()
             key(selectedId) {
                 CompositionLocalProvider(LocalPanelState provides state) {
                     tools.entries.first { it.id == selectedId }.content(Modifier.fillMaxWidth().weight(1f))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Keep the current tool visible even when extra host tools cannot fit in the panel.
+ * A bounded menu avoids a horizontally scrolled strip with undiscoverable items.
+ */
+@Composable
+private fun PanelToolSelector(tools: MothlightTools, selectedId: String, select: (String) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val useMenu = tools.entries.size > 5 || (maxWidth < 480.dp && tools.entries.size > 3)
+        if (useMenu) {
+            PanelToolMenu(tools, selectedId, select)
+        } else {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tools.entries.forEach { tool ->
+                    FilterChip(selected = selectedId == tool.id, onClick = { select(tool.id) },
+                        label = { Text(tool.title()) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelToolMenu(tools: MothlightTools, selectedId: String, select: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = tools.entries.first { it.id == selectedId }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.widthIn(max = 360.dp).testTag("panel-tool-picker"),
+        ) {
+            Text(
+                stringResource(Res.string.panel_tool_picker, current.title()),
+                Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("▾", Modifier.clearAndSetSemantics { })
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(max = 360.dp).heightIn(max = 400.dp),
+        ) {
+            tools.entries.forEach { tool ->
+                val active = selectedId == tool.id
+                DropdownMenuItem(
+                    text = { Text(tool.title()) },
+                    trailingIcon = { if (active) Text("✓", Modifier.clearAndSetSemantics { }) },
+                    modifier = Modifier.testTag("panel-tool-option-${tool.id}").semantics { selected = active },
+                    onClick = { select(tool.id); expanded = false },
+                )
             }
         }
     }

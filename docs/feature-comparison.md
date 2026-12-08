@@ -48,6 +48,17 @@ This closes a concrete gap for diagnosing migrations and unexpected constraints
 without introducing arbitrary SQL execution, new dependencies or a global hook.
 It does not yet include indexes, foreign keys, schema diffs or migration history.
 
+## HTTP comparison and tool discovery
+
+The first HTTP comparison view uses two retained requests. It shows status and
+duration side by side, counts captured headers and distinguishes matching or
+different captured body text from unavailable evidence. It does not compare
+individual JSON fields. See [HTTP inspector](http-inspector.md).
+
+The panel lists tools in a labeled menu on narrow layouts with many tools and for
+larger tool sets at any width. The current tool stays visible; a host extension no
+longer requires swiping through a strip of offscreen tabs.
+
 ## Priorities
 
 These are proposed increments, not implemented modules or compatibility promises.
@@ -56,9 +67,9 @@ the developer with incomplete evidence.
 
 | Priority | Addition | Bug it helps investigate | Design condition |
 | --- | --- | --- | --- |
-| Next | HTTP comparison (the structured JSON viewer is now implemented) | Same endpoint returns different fields; repeated retries; wrong request payload | Compare recorded redacted values; distinguish omitted, truncated and absent fields; do not infer identical original requests from masked URLs |
+| Follow-up | JSON field comparison | The initial HTTP comparison shows that two payloads differ but not which field changed | Compare only recorded redacted JSON; distinguish omitted bodies and absent fields |
 | Next | Index and foreign-key metadata, then query plans | Missing index, wrong relationship, expensive table scan | Read-only generated queries; explicit explain action; never claim measured runtime from a plan |
-| Next | Diagnostic export | A bug cannot be reproduced on the developer's device | Versioned bounded export of already-sanitized records; test redaction and omission reasons; host owns file/share integration |
+| Next | Diagnostic export | A bug cannot be reproduced on the developer's device | Versioned bounded metadata-only export by default; keep raw URLs, bodies, SQL, logs and rows out unless explicitly selected; preview omissions; host owns sharing |
 | Later | Table snapshot comparison | Rows disappear or change unexpectedly after an action | Bounded, opt-in snapshots; match by actual key; preserve masking; make nontransactional reads explicit |
 | Later | Timed operation spans | Startup marks cannot explain overlapping cache/database/network work | Host-owned start/end hooks; monotonic clock; unfinished/cancelled spans and bounded history |
 | Later | UI responsiveness probe | UI freezes while network requests look normal | Separate platform probes; report observed stalls and measurement overhead; avoid claiming a root cause from a stall |

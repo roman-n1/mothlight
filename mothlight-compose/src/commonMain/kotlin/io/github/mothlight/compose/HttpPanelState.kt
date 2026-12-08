@@ -16,12 +16,21 @@ internal class HttpPanelState(val inspector: NetworkInspector) {
     var query by mutableStateOf("")
     var filter by mutableStateOf(HttpFilter.All)
     var selection by mutableStateOf<NetworkSelection>(NetworkSelection.Unselected)
+    var baseline by mutableStateOf<NetworkSelection>(NetworkSelection.Unselected)
+        private set
+    var comparisonOpen by mutableStateOf(false)
+    fun updateBaseline(selection: NetworkSelection) {
+        baseline = selection
+        comparisonOpen = false
+    }
+
     var detailTab by mutableStateOf(HttpDetailTab.Overview)
     val list = LazyListState()
     val split = MothlightDockState(0.6f)
     var detailScroll by mutableStateOf(ScrollState(0))
     fun select(id: String) {
         selection = NetworkSelection.Request(id)
+        comparisonOpen = false
         detailScroll = ScrollState(0)
     }
 }
