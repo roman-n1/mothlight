@@ -160,4 +160,19 @@
     <string name="http_comparison_body_matches">Записанный текст совпадает</string>
     <string name="http_comparison_body_differs">Записанный текст отличается</string>
     <string name="http_comparison_body_unavailable">Для сравнения текста нужны обе записи тела.</string>
+    <string name="room_subscriptions">Подписки Room</string>
+    <string name="room_subscriptions_hint">Одна запись на наблюдаемую подписку Room. Результаты запросов и значения параметров не записываются.</string>
+    <string name="room_subscriptions_empty">Нет наблюдаемых подписок. Чтобы увидеть подписку здесь, запустите сбор обёрнутого потока DAO.</string>
+    <string name="room_subscriptions_recording_paused">Запись выключена. После её возобновления здесь появятся только новые подписки.</string>
+    <string name="room_subscription_identity">№%1$s · %2$s</string>
+    <string name="room_subscription_emissions">Получено значений: %1$s</string>
+    <string name="room_subscription_flow">Flow</string>
+    <string name="room_subscription_rx_observable">RxJava Observable</string>
+    <string name="room_subscription_rx_flowable">RxJava Flowable</string>
+    <string name="room_subscription_active">Активна</string>
+    <string name="room_subscription_completed">Завершена</string>
+    <string name="room_subscription_cancelled">Отменена</string>
+    <string name="room_subscription_upstream_failed">Ошибка источника</string>
+    <string name="room_subscription_collector_failed">Ошибка потребителя</string>
+    <string name="room_subscription_paused">Наблюдение остановлено: запись приостановлена</string>
 </resources>
