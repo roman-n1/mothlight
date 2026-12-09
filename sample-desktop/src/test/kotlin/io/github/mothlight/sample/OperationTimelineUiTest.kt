@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.mothlight.Mothlight
+import io.github.mothlight.OperationStepKey
 import io.github.mothlight.OperationStepOutcome
 import io.github.mothlight.OperationTimeline
 import io.github.mothlight.compose.MothlightPanel
@@ -17,6 +18,9 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class OperationTimelineUiTest {
+    private val fetchResult = OperationStepKey.Checkpoint("fetch.result")
+    private val cacheWrite = OperationStepKey.Checkpoint("cache.write")
+
     @Test fun openingConcurrentOperationsShowsOnlyTheirOwnRecordedStages() =
         runDesktopComposeUiTest(width = 420, height = 720) {
             val mothlight = Mothlight()
@@ -46,6 +50,43 @@ class OperationTimelineUiTest {
             runOnIdle { timeline.clear() }
             onNodeWithTag("operation-list").assertIsDisplayed()
             onNodeWithTag("operation-details:${completed.id.value}").assertDoesNotExist()
+        }
+
+    @Test fun failedRunComparesWithTheChosenBaselineAndClearClosesComparison() =
+        runDesktopComposeUiTest(width = 320, height = 700) {
+            val timeline = OperationTimeline(stepCapacity = 2)
+            val baseline = timeline.begin("Refresh catalog")
+            baseline.step("Evicted baseline step", OperationStepOutcome.Started)
+            baseline.checkpoint(fetchResult, "Catalog received", OperationStepOutcome.Succeeded)
+            baseline.checkpoint(cacheWrite, "Catalog cache written", OperationStepOutcome.Succeeded)
+            baseline.succeed()
+            val failed = timeline.begin("Refresh catalog")
+            failed.checkpoint(fetchResult, "HTTP timed out", OperationStepOutcome.Failed)
+            failed.checkpoint(cacheWrite, "Previous cache kept", OperationStepOutcome.Skipped)
+            failed.fail()
+            val stillRunning = timeline.begin("Refresh catalog")
+            stillRunning.checkpoint(fetchResult, "Sending", OperationStepOutcome.Started)
+
+            val mothlight = Mothlight()
+            val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+            onNodeWithTag("operation-row:${failed.id.value}").performClick()
+            onNodeWithTag("operation-compare-open").performClick()
+            onNodeWithTag("operation-row:${stillRunning.id.value}").assertDoesNotExist()
+            onNodeWithTag("operation-row:${failed.id.value}").assertDoesNotExist()
+            onNodeWithTag("operation-row:${baseline.id.value}").performClick()
+            onNodeWithTag("operation-comparison").assertIsDisplayed()
+            onNodeWithText("Earlier steps were dropped", substring = true).assertIsDisplayed()
+            onNodeWithText("First visible difference", substring = true).assertIsDisplayed()
+            onNodeWithText("Catalog received", substring = true).assertIsDisplayed()
+            onNodeWithText("HTTP timed out", substring = true).assertIsDisplayed()
+
+            onNodeWithTag("operation-compare-back").performClick()
+            onNodeWithTag("operation-row:${baseline.id.value}").performClick()
+            runOnIdle { timeline.clear() }
+            onNodeWithTag("operation-comparison").assertDoesNotExist()
+            onNodeWithTag("operation-list").assertIsDisplayed()
         }
 
     @Test fun panelControlsLeaveOperationsAloneButLocalClearDiscardsRunningHistory() {
