@@ -11,6 +11,7 @@ import io.github.mothlight.DatabaseStructure
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.*
 import kotlin.test.*
 
@@ -43,6 +44,38 @@ class RoomDatabaseSourceTest {
             assertTrue(byId.steps.any { "SEARCH" in it }, byId.toString())
             assertTrue(byName.steps.any { "SCAN" in it }, byName.toString())
             assertFalse(byName.steps.any { "private" in it })
+        } finally { db.close() }
+    }
+
+    @Test fun unmanagedTableDoesNotBlockBrowsingOrManagedInvalidation() = runTest {
+        val db = Room.inMemoryDatabaseBuilder<TestDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
+        try {
+            val dao = db.items()
+            dao.insert(Item(1, "before", "private"))
+            db.useWriterConnection { connection ->
+                connection.executeSQL("CREATE TABLE sync_metadata (revision TEXT NOT NULL)")
+                connection.executeSQL("INSERT INTO sync_metadata VALUES ('checkpoint-A')")
+            }
+            assertFailsWith<IllegalArgumentException> {
+                db.invalidationTracker.createFlow("sync_metadata")
+            }
+
+            val browser = DatabaseBrowser(RoomDatabaseSource(db))
+            assertEquals(listOf("item_notes", "items", "sync_metadata"), browser.tables().first())
+            assertEquals(
+                listOf(DatabaseCell.Text("checkpoint-A")),
+                browser.page("sync_metadata").first().rows.single(),
+            )
+
+            val snapshots = Channel<io.github.mothlight.DatabasePage>(Channel.UNLIMITED)
+            val job = backgroundScope.launch { browser.page("items").collect { snapshots.send(it) } }
+            try {
+                assertEquals(DatabaseCell.Text("before"), snapshots.receive().rows.single()[1])
+                dao.rename("after")
+                assertEquals(DatabaseCell.Text("after"), snapshots.receive().rows.single()[1])
+            } finally { job.cancelAndJoin() }
         } finally { db.close() }
     }
 
