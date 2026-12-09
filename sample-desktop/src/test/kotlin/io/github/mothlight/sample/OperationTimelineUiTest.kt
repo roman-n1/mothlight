@@ -53,7 +53,7 @@ class OperationTimelineUiTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("ru"))
             runDesktopComposeUiTest(width = 320, height = 700) {
-                val mothlight = Mothlight()
+                val mothlight = Mothlight().apply { setEnabled(true) }
                 val timeline = OperationTimeline()
                 val running = timeline.begin("Synthetic running operation")
                 val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
@@ -64,6 +64,7 @@ class OperationTimelineUiTest {
                     assertFalse(mothlight.enabled.value)
                     running.step("Still recorded", OperationStepOutcome.Started)
                 }
+                onNodeWithTag("panel-record").assertTextEquals("Начать встроенную запись")
                 onNodeWithTag("panel-options").performClick()
                 onNodeWithTag("panel-clear-all").assertTextEquals("Очистить встроенные данные").performClick()
                 onNodeWithTag("operation-row:${running.id.value}").performClick()
