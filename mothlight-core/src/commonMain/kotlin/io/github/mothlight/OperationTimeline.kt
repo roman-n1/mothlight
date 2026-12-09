@@ -19,7 +19,10 @@ enum class OperationStepOutcome { Started, Succeeded, Failed, Skipped, Cancelled
 sealed interface OperationStepKey {
     data object Unkeyed : OperationStepKey
 
-    /** Static, non-sensitive identifier. Give each phase or attempt its own key within a run. */
+    /**
+     * Static, non-sensitive identifier. Declare and validate it during setup, not while
+     * recording host work. Give each phase or attempt its own key within a run.
+     */
     data class Checkpoint(val value: String) : OperationStepKey {
         init {
             require(value.length in 1..80 && value.all {
@@ -121,9 +124,9 @@ class OperationHandle internal constructor(
         timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, OperationStepKey.Unkeyed)
     }
 
-    /** Records a comparable checkpoint. Use the same static key for the same phase across runs. */
-    fun checkpoint(key: String, label: String, outcome: OperationStepOutcome) {
-        timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, OperationStepKey.Checkpoint(key))
+    /** Records a comparable checkpoint with a prevalidated key shared by equivalent phases across runs. */
+    fun checkpoint(key: OperationStepKey.Checkpoint, label: String, outcome: OperationStepOutcome) {
+        timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, key)
     }
 
     fun succeed() = timeline.finish(id, OperationStatus.Succeeded, started.elapsedNow().inWholeMilliseconds)

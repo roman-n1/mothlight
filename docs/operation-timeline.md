@@ -57,10 +57,13 @@ For steps worth comparing, supply stable keys in the host. For example, record
 one `fetch.result` checkpoint in either outcome:
 
 ```kotlin
+// Declare once during setup, outside the code performing the operation.
+private val fetchResult = OperationStepKey.Checkpoint("fetch.result")
+
 // Successful run:
-operation.checkpoint("fetch.result", "Catalog received", OperationStepOutcome.Succeeded)
+operation.checkpoint(fetchResult, "Catalog received", OperationStepOutcome.Succeeded)
 // Failed run, at the same logical checkpoint:
-operation.checkpoint("fetch.result", "HTTP timed out", OperationStepOutcome.Failed)
+operation.checkpoint(fetchResult, "HTTP timed out", OperationStepOutcome.Failed)
 ```
 
 Open the failed operation, choose **Compare with a successful run**, and
@@ -73,7 +76,8 @@ may have dropped out of the retained history, and the first visible difference
 is not necessarily the root cause.
 
 Use a separate key for each phase or attempt, such as `fetch.attempt-2.result`.
-Keys accept 1–80 ASCII letters, digits, or `._:-`; do not include sensitive
+Keys accept 1–80 ASCII letters, digits, or `._:-`. Invalid keys are rejected
+when declared, not when a checkpoint is recorded. Do not include sensitive
 or runtime data. Existing `step` calls still appear in the timeline but
 do not participate. Checkpoint keys are not included in exported reports.
 

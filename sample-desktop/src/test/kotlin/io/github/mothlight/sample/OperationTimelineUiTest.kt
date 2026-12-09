@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.mothlight.Mothlight
+import io.github.mothlight.OperationStepKey
 import io.github.mothlight.OperationStepOutcome
 import io.github.mothlight.OperationTimeline
 import io.github.mothlight.compose.MothlightPanel
@@ -17,6 +18,9 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class OperationTimelineUiTest {
+    private val fetchResult = OperationStepKey.Checkpoint("fetch.result")
+    private val cacheWrite = OperationStepKey.Checkpoint("cache.write")
+
     @Test fun openingConcurrentOperationsShowsOnlyTheirOwnRecordedStages() =
         runDesktopComposeUiTest(width = 420, height = 720) {
             val mothlight = Mothlight()
@@ -53,15 +57,15 @@ class OperationTimelineUiTest {
             val timeline = OperationTimeline(stepCapacity = 2)
             val baseline = timeline.begin("Refresh catalog")
             baseline.step("Evicted baseline step", OperationStepOutcome.Started)
-            baseline.checkpoint("fetch.result", "Catalog received", OperationStepOutcome.Succeeded)
-            baseline.checkpoint("cache.write", "Catalog cache written", OperationStepOutcome.Succeeded)
+            baseline.checkpoint(fetchResult, "Catalog received", OperationStepOutcome.Succeeded)
+            baseline.checkpoint(cacheWrite, "Catalog cache written", OperationStepOutcome.Succeeded)
             baseline.succeed()
             val failed = timeline.begin("Refresh catalog")
-            failed.checkpoint("fetch.result", "HTTP timed out", OperationStepOutcome.Failed)
-            failed.checkpoint("cache.write", "Previous cache kept", OperationStepOutcome.Skipped)
+            failed.checkpoint(fetchResult, "HTTP timed out", OperationStepOutcome.Failed)
+            failed.checkpoint(cacheWrite, "Previous cache kept", OperationStepOutcome.Skipped)
             failed.fail()
             val stillRunning = timeline.begin("Refresh catalog")
-            stillRunning.checkpoint("fetch.result", "Sending", OperationStepOutcome.Started)
+            stillRunning.checkpoint(fetchResult, "Sending", OperationStepOutcome.Started)
 
             val mothlight = Mothlight()
             val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
