@@ -27,7 +27,11 @@ private sealed interface OperationReportDestination {
 }
 
 @Composable
-internal fun OperationReportButton(operation: OperationSnapshot, onShare: (String) -> Unit) {
+internal fun OperationReportButton(
+    operation: OperationSnapshot,
+    onShare: (String) -> Unit,
+    canShare: () -> Boolean,
+) {
     var destination by remember(operation.id) { mutableStateOf<OperationReportDestination>(OperationReportDestination.Closed) }
     TextButton(
         onClick = { destination = OperationReportDestination.Preview(operation) },
@@ -35,14 +39,19 @@ internal fun OperationReportButton(operation: OperationSnapshot, onShare: (Strin
     ) { Text(stringResource(Res.string.operation_report_preview)) }
     when (val current = destination) {
         OperationReportDestination.Closed -> Unit
-        is OperationReportDestination.Preview -> OperationReportDialog(current.snapshot, onShare) {
+        is OperationReportDestination.Preview -> OperationReportDialog(current.snapshot, onShare, canShare) {
             destination = OperationReportDestination.Closed
         }
     }
 }
 
 @Composable
-private fun OperationReportDialog(snapshot: OperationSnapshot, onShare: (String) -> Unit, onDismiss: () -> Unit) {
+private fun OperationReportDialog(
+    snapshot: OperationSnapshot,
+    onShare: (String) -> Unit,
+    canShare: () -> Boolean,
+    onDismiss: () -> Unit,
+) {
     var labels by remember(snapshot) { mutableStateOf(OperationReportLabels.Omit) }
     var shareFailed by remember(snapshot) { mutableStateOf(false) }
     val exported = remember(snapshot, labels) { snapshot.exportReport(labels) }
@@ -75,7 +84,7 @@ private fun OperationReportDialog(snapshot: OperationSnapshot, onShare: (String)
             TextButton(
                 onClick = {
                     try {
-                        onShare(exported)
+                        if (canShare()) onShare(exported)
                         onDismiss()
                     } catch (_: Exception) {
                         shareFailed = true

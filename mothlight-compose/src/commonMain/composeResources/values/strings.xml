@@ -1,8 +1,8 @@
 <resources>
     <string name="panel_tool_picker">Tools: %1$s</string>
-    <string name="clear_all">Clear all</string>
-    <string name="pause">Pause recording</string>
-    <string name="record">Start recording</string>
+    <string name="panel_clear_builtin">Clear built-in captures</string>
+    <string name="panel_pause_builtin">Pause built-in capture</string>
+    <string name="panel_start_builtin">Start built-in capture</string>
     <string name="http">HTTP</string>
     <string name="logs">Logs</string>
     <string name="search_http">Search method or URL</string>
@@ -264,7 +264,8 @@
     <string name="operation_report_cancel">Cancel</string>
     <string name="operation_report_share_failed">Could not share the report.</string>
     <string name="operation_timeline_title">Operations</string>
-    <string name="operation_timeline_hint">Only operations explicitly recorded by the app are shown.</string>
+    <string name="operation_timeline_clear">Clear operation history</string>
+    <string name="operation_timeline_hint">The app records operations separately from the panel controls.</string>
     <string name="operation_timeline_empty">No operations recorded.</string>
     <string name="operation_timeline_summary">#%1$s · %2$s</string>
     <string name="operation_timeline_unnamed">Unnamed</string>

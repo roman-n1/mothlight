@@ -10,7 +10,10 @@ import io.github.mothlight.OperationTimeline
 import io.github.mothlight.compose.MothlightPanel
 import io.github.mothlight.compose.MothlightTools
 import io.github.mothlight.compose.operationTimelineTool
+import java.util.Locale
 import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class OperationTimelineUiTest {
@@ -44,4 +47,41 @@ class OperationTimelineUiTest {
             onNodeWithTag("operation-list").assertIsDisplayed()
             onNodeWithTag("operation-details:${completed.id.value}").assertDoesNotExist()
         }
+
+    @Test fun panelControlsLeaveOperationsAloneButLocalClearDiscardsRunningHistory() {
+        val previousLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ru"))
+            runDesktopComposeUiTest(width = 320, height = 700) {
+                val mothlight = Mothlight().apply { setEnabled(true) }
+                val timeline = OperationTimeline()
+                val running = timeline.begin("Synthetic running operation")
+                val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
+                setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+                onNodeWithTag("panel-record").assertTextEquals("Пауза встроенной записи").performClick()
+                runOnIdle {
+                    assertFalse(mothlight.enabled.value)
+                    running.step("Still recorded", OperationStepOutcome.Started)
+                }
+                onNodeWithTag("panel-record").assertTextEquals("Начать встроенную запись")
+                onNodeWithTag("panel-options").performClick()
+                onNodeWithTag("panel-clear-all").assertTextEquals("Очистить встроенные данные").performClick()
+                onNodeWithTag("operation-row:${running.id.value}").performClick()
+                onNodeWithText("Still recorded").assertIsDisplayed()
+                onNodeWithTag("operation-back").performClick()
+                onNodeWithTag("operation-clear").assertTextEquals("Очистить историю операций").performClick()
+                runOnIdle {
+                    running.step("Late step", OperationStepOutcome.Succeeded)
+                    running.succeed()
+                    assertTrue(timeline.operations.value.isEmpty())
+                    timeline.begin("Fresh operation")
+                }
+                onNodeWithTag("operation-row:${running.id.value}").assertDoesNotExist()
+                onNodeWithText("Fresh operation", substring = true).assertIsDisplayed()
+            }
+        } finally {
+            Locale.setDefault(previousLocale)
+        }
+    }
 }

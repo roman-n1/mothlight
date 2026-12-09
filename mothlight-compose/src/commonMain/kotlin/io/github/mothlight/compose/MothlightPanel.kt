@@ -23,7 +23,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Embeddable panel that inherits the host's MaterialTheme colors, typography and shapes.
- * Visibility belongs to the host, recording belongs to [mothlight].
+ * Visibility belongs to the host, the recording controls affect only built-in captures in [mothlight].
  */
 @Composable
 fun MothlightPanel(
@@ -56,7 +56,7 @@ fun MothlightPanel(
                                 toggleableState = if (memoryVisible) ToggleableState.On else ToggleableState.Off
                             },
                             onClick = { mothlight.memoryOverlay.setEnabled(!memoryVisible); menuVisible = false })
-                        DropdownMenuItem(text = { Text(stringResource(Res.string.clear_all)) },
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.panel_clear_builtin)) },
                             modifier = Modifier.testTag("panel-clear-all"), onClick = { mothlight.clear(); menuVisible = false })
                     }
                 }
@@ -130,7 +130,7 @@ private fun PanelToolMenu(tools: MothlightTools, selectedId: String, select: (St
 }
 
 private fun toggleRecording(current: Boolean): Boolean = !current
-private fun recordingAction(enabled: Boolean) = if (enabled) Res.string.pause else Res.string.record
+private fun recordingAction(enabled: Boolean) = if (enabled) Res.string.panel_pause_builtin else Res.string.panel_start_builtin
 
 /** Use MaterialTheme in the host to customize colors and typography. */
 fun defaultMothlightTools(mothlight: Mothlight): MothlightTools = MothlightTools(listOf(

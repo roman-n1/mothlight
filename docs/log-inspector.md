@@ -44,7 +44,7 @@ negative relative times. An expanded row exposes the original millisecond value.
 Copy entry exports its original timestamp, severity, tag and complete message.
 Copy selection exports matching retained records in display order, newest first,
 with a blank line between entries. Larger exports are assembled only when Copy
-is clicked. Clear logs affects this feed only; Clear all remains in panel options.
+is clicked. Clear logs affects this feed only; Clear built-in captures remains in panel options.
 Copy is disabled when no records match.
 
 Log messages and tags are host-supplied text. The host must scrub them before
