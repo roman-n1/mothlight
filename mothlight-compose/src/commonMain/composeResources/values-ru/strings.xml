@@ -1,8 +1,8 @@
 <resources>
     <string name="panel_tool_picker">Инструменты: %1$s</string>
-    <string name="clear_all">Очистить всё</string>
-    <string name="pause">Пауза записи</string>
-    <string name="record">Начать запись</string>
+    <string name="panel_clear_builtin">Очистить встроенные данные</string>
+    <string name="panel_pause_builtin">Пауза встроенной записи</string>
+    <string name="panel_start_builtin">Начать встроенную запись</string>
     <string name="http">HTTP</string>
     <string name="logs">Логи</string>
     <string name="search_http">Поиск по методу или URL</string>
@@ -264,7 +264,8 @@
     <string name="operation_report_cancel">Отмена</string>
     <string name="operation_report_share_failed">Не удалось передать отчёт.</string>
     <string name="operation_timeline_title">Операции</string>
-    <string name="operation_timeline_hint">Показаны только операции, которые явно записало приложение.</string>
+    <string name="operation_timeline_clear">Очистить историю операций</string>
+    <string name="operation_timeline_hint">Приложение записывает операции независимо от настроек панели.</string>
     <string name="operation_timeline_empty">Нет записанных операций.</string>
     <string name="operation_timeline_summary">№%1$s · %2$s</string>
     <string name="operation_timeline_unnamed">Без названия</string>

@@ -57,6 +57,11 @@ private fun OperationTimelineContent(timeline: OperationTimeline, sharing: Opera
             Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.operation_timeline_hint), style = MaterialTheme.typography.bodySmall)
                 if (operations.isEmpty()) Text(stringResource(Res.string.operation_timeline_empty))
+                if (operations.isNotEmpty()) {
+                    TextButton(onClick = timeline::clear, modifier = Modifier.testTag("operation-clear")) {
+                        Text(stringResource(Res.string.operation_timeline_clear))
+                    }
+                }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("operation-list")) {
                     items(operations.asReversed(), key = { it.id.value }) { operation ->
                         Column(
@@ -72,7 +77,7 @@ private fun OperationTimelineContent(timeline: OperationTimeline, sharing: Opera
                 }
             }
         }
-        else -> OperationDetails(selected.single(), sharing, modifier) {
+        else -> OperationDetails(selected.single(), timeline, sharing, modifier) {
             destination = OperationTimelineDestination.List
         }
     }
@@ -89,13 +94,23 @@ private fun OperationSummary(operation: OperationSnapshot) {
 }
 
 @Composable
-private fun OperationDetails(operation: OperationSnapshot, sharing: OperationSharing, modifier: Modifier, onBack: () -> Unit) {
+private fun OperationDetails(
+    operation: OperationSnapshot,
+    timeline: OperationTimeline,
+    sharing: OperationSharing,
+    modifier: Modifier,
+    onBack: () -> Unit,
+) {
     Column(modifier.testTag("operation-details:${operation.id.value}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.testTag("operation-back")) {
             Text(stringResource(Res.string.previous))
         }
         OperationSummary(operation)
-        if (sharing is OperationSharing.Host) OperationReportButton(operation, sharing.share)
+        if (sharing is OperationSharing.Host) {
+            OperationReportButton(operation, sharing.share) {
+                timeline.operations.value.any { it.id == operation.id }
+            }
+        }
         Text(
             stringResource(
                 if (operation.status == OperationStatus.Running) Res.string.operation_timeline_latest

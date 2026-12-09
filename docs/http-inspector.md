@@ -9,7 +9,7 @@ Search matches method, recorded URL, status code and transport-error category.
 Quick filters distinguish HTTP errors (codes 400 and above), transport failures,
 in-progress calls and slow completed/failed calls (at least 1000 ms). The slow
 threshold is shown on the filter. In-progress calls have no measured duration.
-Clear HTTP clears network history only; Clear all is in the panel options menu,
+Clear HTTP clears network history only; Clear built-in captures is in the panel options menu,
 alongside the memory-overlay toggle. Recording remains an independent switch.
 
 Details have Overview, Request and Response tabs. Copy actions export the recorded

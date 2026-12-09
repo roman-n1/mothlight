@@ -73,3 +73,9 @@ background; reopening it collects a new snapshot. Cancel shares nothing.
 The application owns the destination. Mothlight does not send, persist, export
 nearby log lines, record wall-clock timestamps, or link other operations by
 timing.
+
+The panel's built-in recording and clear controls do not affect host-owned
+Operations. Use **Clear operation history** on the Operations list to discard
+its retained history. Handles for discarded operations cannot restore their
+rows, and new operations can still be recorded. Clearing does not delete
+saved logs or previously exported files.
