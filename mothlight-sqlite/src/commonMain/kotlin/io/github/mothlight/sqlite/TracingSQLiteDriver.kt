@@ -3,6 +3,7 @@ package io.github.mothlight.sqlite
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
+import io.github.mothlight.SqlOutcome
 import io.github.mothlight.SqlTraceRecorder
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -41,19 +42,21 @@ private class TracingStatement(
     private var timing: TraceTiming,
 ) : SQLiteStatement by delegate {
     private var stepped = false
-    private var outcome: io.github.mothlight.SqlOutcome = io.github.mothlight.SqlOutcome.Succeeded
+    private var outcome: SqlOutcome = SqlOutcome.Succeeded
     override fun step(): Boolean {
         stepped = true
         return try { delegate.step() } catch (error: Throwable) {
             // Stable across shrinking and platforms; the original exception still reaches the caller.
-            outcome = io.github.mothlight.SqlOutcome.Failed("SqlError")
+            outcome = SqlOutcome.Failed("SqlError")
             throw error
         }
     }
     override fun reset() {
         try { delegate.reset() } catch (failure: Throwable) {
-            stepped = false
-            outcome = io.github.mothlight.SqlOutcome.Succeeded
+            finishFailed()
+            // SQLite can report the previous error and still reset the statement for reuse.
+            timing = try { startTiming({ true }, nowMillis) }
+            catch (_: Throwable) { TraceTiming.Inactive }
             throw failure
         }
         finish()
@@ -61,17 +64,19 @@ private class TracingStatement(
     }
     override fun close() {
         try { delegate.close() } catch (failure: Throwable) {
-            stepped = false
-            outcome = io.github.mothlight.SqlOutcome.Succeeded
+            finishFailed()
             throw failure
         }
         finish()
     }
-    private fun finish() {
+    private fun finishFailed() {
+        try { finish(SqlOutcome.Failed("SqlError")) }
+        catch (_: Throwable) { /* A diagnostic failure cannot replace the delegate failure. */ }
+    }
+    private fun finish(finishedOutcome: SqlOutcome = outcome) {
         if (!stepped) return
         stepped = false
-        val finishedOutcome = outcome
-        outcome = io.github.mothlight.SqlOutcome.Succeeded
+        outcome = SqlOutcome.Succeeded
         val started = timing
         if (started !is TraceTiming.Started) return
         try { recorder.record(sql, started.millis, nowMillis() - started.millis, finishedOutcome) }
