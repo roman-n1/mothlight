@@ -48,6 +48,43 @@ class OperationTimelineUiTest {
             onNodeWithTag("operation-details:${completed.id.value}").assertDoesNotExist()
         }
 
+    @Test fun failedRunComparesWithTheChosenBaselineAndClearClosesComparison() =
+        runDesktopComposeUiTest(width = 320, height = 700) {
+            val timeline = OperationTimeline(stepCapacity = 2)
+            val baseline = timeline.begin("Refresh catalog")
+            baseline.step("Evicted baseline step", OperationStepOutcome.Started)
+            baseline.checkpoint("fetch.result", "Catalog received", OperationStepOutcome.Succeeded)
+            baseline.checkpoint("cache.write", "Catalog cache written", OperationStepOutcome.Succeeded)
+            baseline.succeed()
+            val failed = timeline.begin("Refresh catalog")
+            failed.checkpoint("fetch.result", "HTTP timed out", OperationStepOutcome.Failed)
+            failed.checkpoint("cache.write", "Previous cache kept", OperationStepOutcome.Skipped)
+            failed.fail()
+            val stillRunning = timeline.begin("Refresh catalog")
+            stillRunning.checkpoint("fetch.result", "Sending", OperationStepOutcome.Started)
+
+            val mothlight = Mothlight()
+            val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+            onNodeWithTag("operation-row:${failed.id.value}").performClick()
+            onNodeWithTag("operation-compare-open").performClick()
+            onNodeWithTag("operation-row:${stillRunning.id.value}").assertDoesNotExist()
+            onNodeWithTag("operation-row:${failed.id.value}").assertDoesNotExist()
+            onNodeWithTag("operation-row:${baseline.id.value}").performClick()
+            onNodeWithTag("operation-comparison").assertIsDisplayed()
+            onNodeWithText("Earlier steps were dropped", substring = true).assertIsDisplayed()
+            onNodeWithText("First visible difference", substring = true).assertIsDisplayed()
+            onNodeWithText("Catalog received", substring = true).assertIsDisplayed()
+            onNodeWithText("HTTP timed out", substring = true).assertIsDisplayed()
+
+            onNodeWithTag("operation-compare-back").performClick()
+            onNodeWithTag("operation-row:${baseline.id.value}").performClick()
+            runOnIdle { timeline.clear() }
+            onNodeWithTag("operation-comparison").assertDoesNotExist()
+            onNodeWithTag("operation-list").assertIsDisplayed()
+        }
+
     @Test fun panelControlsLeaveOperationsAloneButLocalClearDiscardsRunningHistory() {
         val previousLocale = Locale.getDefault()
         try {

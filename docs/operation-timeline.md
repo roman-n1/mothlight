@@ -51,6 +51,32 @@ operations and steps fall out of the retained history; the tool labels omitted
 steps. Nothing is collected automatically, persisted or sent. Include and call
 the tool only in builds where you want these diagnostics.
 
+## Compare a failed run with a successful one
+
+For steps worth comparing, supply stable keys in the host. For example, record
+one `fetch.result` checkpoint in either outcome:
+
+```kotlin
+// Successful run:
+operation.checkpoint("fetch.result", "Catalog received", OperationStepOutcome.Succeeded)
+// Failed run, at the same logical checkpoint:
+operation.checkpoint("fetch.result", "HTTP timed out", OperationStepOutcome.Failed)
+```
+
+Open the failed operation, choose **Compare with a successful run**, and
+select the baseline. The comparison pairs only explicitly keyed checkpoints
+that occur exactly once in each retained run. It lists changed outcomes in the
+successful run's recorded order and highlights the first visible difference.
+Runs, labels, and timing are never automatically associated. If a checkpoint
+is not paired, Mothlight does not claim that it did not run. Earlier steps
+may have dropped out of the retained history, and the first visible difference
+is not necessarily the root cause.
+
+Use a separate key for each phase or attempt, such as `fetch.attempt-2.result`.
+Keys accept 1–80 ASCII letters, digits, or `._:-`; do not include sensitive
+or runtime data. Existing `step` calls still appear in the timeline but
+do not participate. Checkpoint keys are not included in exported reports.
+
 ## Share one operation
 
 Pass a host share action if users should be able to export a report:

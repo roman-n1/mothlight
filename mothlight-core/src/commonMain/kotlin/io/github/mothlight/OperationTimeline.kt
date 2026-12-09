@@ -15,12 +15,27 @@ value class OperationId(val value: Long)
 enum class OperationStatus { Running, Succeeded, Failed, Cancelled }
 enum class OperationStepOutcome { Started, Succeeded, Failed, Skipped, Cancelled }
 
+/** Only explicitly keyed steps participate in comparisons. */
+sealed interface OperationStepKey {
+    data object Unkeyed : OperationStepKey
+
+    /** Static, non-sensitive identifier. Give each phase or attempt its own key within a run. */
+    data class Checkpoint(val value: String) : OperationStepKey {
+        init {
+            require(value.length in 1..80 && value.all {
+                it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "._:-"
+            })
+        }
+    }
+}
+
 /** A host-recorded milestone, not an inference about what ran. */
 data class OperationStep(
     val sequence: Long,
     val label: String,
     val outcome: OperationStepOutcome,
     val elapsedMillis: Long,
+    val key: OperationStepKey = OperationStepKey.Unkeyed,
 )
 
 data class OperationSnapshot(
@@ -66,11 +81,17 @@ class OperationTimeline(
     /** Discards history. Existing handles cannot revive removed records. */
     fun clear() { state.value = emptyList() }
 
-    internal fun recordStep(id: OperationId, label: String, outcome: OperationStepOutcome, elapsedMillis: Long) {
+    internal fun recordStep(
+        id: OperationId,
+        label: String,
+        outcome: OperationStepOutcome,
+        elapsedMillis: Long,
+        key: OperationStepKey,
+    ) {
         changeRunning(id) { current ->
             val elapsed = maxOf(current.elapsedMillis, elapsedMillis)
             val position = current.recordedStepCount + 1
-            val step = OperationStep(position, label.take(120), outcome, elapsed)
+            val step = OperationStep(position, label.take(120), outcome, elapsed, key)
             current.copy(elapsedMillis = elapsed, steps = (current.steps + step).takeLast(stepCapacity), recordedStepCount = position)
         }
     }
@@ -97,7 +118,12 @@ class OperationHandle internal constructor(
     private val started: TimeMark,
 ) {
     fun step(label: String, outcome: OperationStepOutcome) {
-        timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds)
+        timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, OperationStepKey.Unkeyed)
+    }
+
+    /** Records a comparable checkpoint. Use the same static key for the same phase across runs. */
+    fun checkpoint(key: String, label: String, outcome: OperationStepOutcome) {
+        timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, OperationStepKey.Checkpoint(key))
     }
 
     fun succeed() = timeline.finish(id, OperationStatus.Succeeded, started.elapsedNow().inWholeMilliseconds)

@@ -280,4 +280,14 @@
     <string name="operation_timeline_failed">Failed</string>
     <string name="operation_timeline_skipped">Skipped</string>
     <string name="operation_timeline_cancelled">Cancelled</string>
+    <string name="operation_compare_open">Compare with a successful run</string>
+    <string name="operation_compare_pick">Choose a successful run</string>
+    <string name="operation_compare_title">Checkpoint comparison</string>
+    <string name="operation_compare_truncated">Earlier steps were dropped. Only retained steps are compared.</string>
+    <string name="operation_compare_unmatched">No shared checkpoints with unique keys.</string>
+    <string name="operation_compare_equal">The matched checkpoints have the same outcomes.</string>
+    <string name="operation_compare_count">Checkpoints with different outcomes: %1$s</string>
+    <string name="operation_compare_first">First visible difference in the successful run’s order</string>
+    <string name="operation_compare_baseline_step">Successful run: %1$s · %2$s</string>
+    <string name="operation_compare_failed_step">Failed run: %1$s · %2$s</string>
 </resources>
