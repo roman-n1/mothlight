@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         val savedLogs = SavedLogs(AndroidSavedLogStorage(File(filesDir, "mothlight-logs.json")))
         val demoSettings = getSharedPreferences("mothlight-demo-settings", MODE_PRIVATE)
         val tools = mothlightTools(mothlight) {
-            tool(localSettingsTool(sharedPreferencesSource(demoSettings, visibleValues = setOf("compact_mode"))))
+            tool(localSettingsTool(sharedPreferencesSource(demoSettings, visibleValues = setOf(DemoCompactModeKey))))
             tool(databaseTool(RoomDatabaseSource(database)))
             tool(savedLogsTool(mothlight, savedLogs, System::currentTimeMillis, { _, json -> shareSavedLogs(json) }))
         }
@@ -73,10 +73,8 @@ class MainActivity : ComponentActivity() {
         }
         layout.addView(requestButton)
         layout.addView(Button(this).apply {
-            setText(R.string.toggle_demo_setting)
-            setOnClickListener {
-                demoSettings.edit().putBoolean("compact_mode", !demoSettings.getBoolean("compact_mode", false)).apply()
-            }
+            setText(R.string.cycle_demo_setting)
+            setOnClickListener { demoSettings.advanceDemoCompactMode() }
         })
         layout.addView(Button(this).apply {
             setText(R.string.add_row)
