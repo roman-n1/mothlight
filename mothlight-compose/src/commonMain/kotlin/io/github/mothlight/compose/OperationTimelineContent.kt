@@ -73,7 +73,7 @@ private fun OperationTimelineContent(timeline: OperationTimeline, sharing: Opera
         is OperationTimelineDestination.PickBaseline -> {
             if (baselines.isNotEmpty() && operations.any { it.id == current.failed }) {
                 OperationList(
-                    baselines, modifier, OperationListMode.BaselinePicker {
+                    baselines, timeline, modifier, OperationListMode.BaselinePicker {
                         destination = OperationTimelineDestination.Details(current.failed)
                     },
                     onSelect = { destination = OperationTimelineDestination.Compare(it, current.failed) },
@@ -93,7 +93,7 @@ private fun OperationTimelineContent(timeline: OperationTimeline, sharing: Opera
         }
     }
     OperationList(
-        operations, modifier, OperationListMode.History(timeline::clear),
+        operations, timeline, modifier, OperationListMode.History(timeline::clear),
         onSelect = { destination = OperationTimelineDestination.Details(it) },
     )
 }
@@ -108,6 +108,7 @@ private sealed interface OperationListMode {
 @Composable
 private fun OperationList(
     operations: List<OperationSnapshot>,
+    timeline: OperationTimeline,
     modifier: Modifier,
     mode: OperationListMode,
     onSelect: (OperationId) -> Unit,
@@ -140,6 +141,7 @@ private fun OperationList(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     OperationSummary(operation)
+                    OperationBudgetBadge(timeline, operation)
                 }
                 HorizontalDivider()
             }
@@ -211,6 +213,29 @@ private fun OperationSummary(operation: OperationSnapshot) {
 }
 
 @Composable
+private fun OperationBudgetBadge(timeline: OperationTimeline, operation: OperationSnapshot) {
+    if (operation.status != OperationStatus.Running) return
+    val initial = remember(timeline, operation.id) { timeline.timeBudget(operation.id) }
+    if (initial == OperationTimeBudget.NotActive) return
+    val updates = remember(timeline, operation.id) { timeline.observeTimeBudget(operation.id) }
+    val budget by updates.collectAsState(initial)
+    when (val current = budget) {
+        OperationTimeBudget.NotActive -> Unit
+        is OperationTimeBudget.Within -> Text(
+            stringResource(Res.string.operation_budget_expected, current.expected.toString()),
+            Modifier.testTag("operation-budget-expected"),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        is OperationTimeBudget.Overdue -> Text(
+            stringResource(Res.string.operation_budget_overdue, current.expected.toString()),
+            Modifier.testTag("operation-budget-overdue"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
 private fun OperationDetails(
     operation: OperationSnapshot,
     timeline: OperationTimeline,
@@ -225,6 +250,7 @@ private fun OperationDetails(
             Text(stringResource(Res.string.previous))
         }
         OperationSummary(operation)
+        OperationBudgetBadge(timeline, operation)
         if (canCompare) {
             TextButton(onClick = onCompare, modifier = Modifier.testTag("operation-compare-open")) {
                 Text(stringResource(Res.string.operation_compare_open))

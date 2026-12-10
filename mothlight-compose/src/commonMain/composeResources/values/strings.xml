@@ -272,6 +272,8 @@
     <string name="operation_timeline_empty">No operations recorded.</string>
     <string name="operation_timeline_summary">#%1$s · %2$s</string>
     <string name="operation_timeline_unnamed">Unnamed</string>
+    <string name="operation_budget_expected">Expected duration: %1$s</string>
+    <string name="operation_budget_overdue">Still running after %1$s</string>
     <string name="operation_timeline_latest">Latest milestone: +%1$s ms</string>
     <string name="operation_timeline_elapsed">Elapsed: %1$s ms</string>
     <string name="operation_timeline_more">Earlier milestones omitted: %1$s</string>

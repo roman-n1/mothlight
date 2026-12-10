@@ -1,10 +1,19 @@
 package io.github.mothlight
 
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlin.jvm.JvmInline
+import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -53,6 +62,31 @@ data class OperationSnapshot(
     val droppedStepCount: Long get() = recordedStepCount - steps.size
 }
 
+/** A diagnostic expectation for a running operation, never a timeout or cancellation policy. */
+sealed interface OperationTimeBudget {
+    data object NotActive : OperationTimeBudget
+    data class Within(val expected: Duration) : OperationTimeBudget
+    data class Overdue(val expected: Duration) : OperationTimeBudget
+}
+
+private sealed interface RunningBudget {
+    data object Unspecified : RunningBudget
+    data class Timed(val expected: Duration, val started: TimeMark) : RunningBudget
+}
+
+private data class OperationRecord(val snapshot: OperationSnapshot, val budget: RunningBudget)
+
+/** Keeps budget metadata atomic with history without changing the existing public snapshot API. */
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private class OperationSnapshots(private val records: StateFlow<List<OperationRecord>>) :
+    StateFlow<List<OperationSnapshot>> {
+    override val value get() = records.value.map(OperationRecord::snapshot)
+    override val replayCache get() = listOf(value)
+
+    override suspend fun collect(collector: FlowCollector<List<OperationSnapshot>>): Nothing =
+        records.collect(FlowCollector { collector.emit(it.map(OperationRecord::snapshot)) })
+}
+
 /**
  * Host-owned, bounded diagnostic history. Callers explicitly identify their own operation and
  * milestones. Only supply static non-sensitive labels; raw I/O, exceptions and state are not captured.
@@ -69,16 +103,60 @@ class OperationTimeline(
     }
 
     private val sequence = MutableStateFlow(0L)
-    private val state = MutableStateFlow<List<OperationSnapshot>>(emptyList())
-    val operations = state.asStateFlow()
+    private val state = MutableStateFlow<List<OperationRecord>>(emptyList())
+    val operations: StateFlow<List<OperationSnapshot>> = OperationSnapshots(state)
 
     /** Starts a separate operation even when another operation uses the same label. */
-    fun begin(label: String): OperationHandle {
+    fun begin(label: String): OperationHandle = begin(label, timeSource.markNow(), RunningBudget.Unspecified)
+
+    /** Adds a positive, finite diagnostic expectation without changing the operation's outcome. */
+    fun begin(label: String, expectedDuration: Duration): OperationHandle {
+        require(expectedDuration.isPositive() && expectedDuration.isFinite())
         val started = timeSource.markNow()
+        return begin(label, started, RunningBudget.Timed(expectedDuration, started))
+    }
+
+    private fun begin(label: String, started: TimeMark, budget: RunningBudget): OperationHandle {
         val id = OperationId(sequence.updateAndGet { it + 1 })
         val operation = OperationSnapshot(id, label.take(120), OperationStatus.Running, 0, emptyList(), 0)
-        state.update { operations -> (operations + operation).sortedBy { it.id.value }.takeLast(capacity) }
+        state.update { records ->
+            (records + OperationRecord(operation, budget)).sortedBy { it.snapshot.id.value }.takeLast(capacity)
+        }
         return OperationHandle(this, id, started)
+    }
+
+    /** Reads the current budget without starting a timer or recording an event. */
+    fun timeBudget(id: OperationId): OperationTimeBudget = when (val budget = state.value.runningBudget(id)) {
+        RunningBudget.Unspecified -> OperationTimeBudget.NotActive
+        is RunningBudget.Timed -> if (budget.started.elapsedNow() >= budget.expected) {
+            OperationTimeBudget.Overdue(budget.expected)
+        } else OperationTimeBudget.Within(budget.expected)
+    }
+
+    /** Cold observer: only an active budget schedules a wake, and only while collected. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeTimeBudget(id: OperationId): Flow<OperationTimeBudget> =
+        state.map { it.runningBudget(id) }.distinctUntilChanged().transformLatest { budget ->
+            when (budget) {
+                RunningBudget.Unspecified -> emit(OperationTimeBudget.NotActive)
+                is RunningBudget.Timed -> {
+                    if (budget.started.elapsedNow() < budget.expected) emit(OperationTimeBudget.Within(budget.expected))
+                    while (state.value.runningBudget(id) == budget) {
+                        val remaining = budget.expected - budget.started.elapsedNow()
+                        if (!remaining.isPositive()) {
+                            emit(OperationTimeBudget.Overdue(budget.expected))
+                            break
+                        }
+                        // A supplied TimeSource, or early resumption, may not have reached the limit.
+                        delay(remaining)
+                    }
+                }
+            }
+        }
+
+    private fun List<OperationRecord>.runningBudget(id: OperationId): RunningBudget {
+        val index = indexOfFirst { it.snapshot.id == id }
+        return if (index >= 0) this[index].budget else RunningBudget.Unspecified
     }
 
     /** Discards history. Existing handles cannot revive removed records. */
@@ -106,10 +184,17 @@ class OperationTimeline(
     }
 
     private fun changeRunning(id: OperationId, update: (OperationSnapshot) -> OperationSnapshot) {
-        state.update { operations ->
-            val index = operations.indexOfFirst { it.id == id }
-            if (index < 0 || operations[index].status != OperationStatus.Running) operations
-            else operations.toMutableList().apply { this[index] = update(this[index]) }
+        state.update { records ->
+            val index = records.indexOfFirst { it.snapshot.id == id }
+            if (index < 0 || records[index].snapshot.status != OperationStatus.Running) records
+            else records.toMutableList().apply {
+                val record = this[index]
+                val next = update(record.snapshot)
+                this[index] = record.copy(
+                    snapshot = next,
+                    budget = if (next.status == OperationStatus.Running) record.budget else RunningBudget.Unspecified,
+                )
+            }
         }
     }
 }
