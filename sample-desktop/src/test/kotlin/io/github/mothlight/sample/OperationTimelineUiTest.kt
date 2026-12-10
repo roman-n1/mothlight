@@ -106,27 +106,27 @@ class OperationTimelineUiTest {
             setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
 
             mainClock.advanceTimeByFrame()
-            onNodeWithTag("operation-budget-expected").assertIsDisplayed()
-            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
+            onNodeWithTag("operation-budget-expected", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("operation-budget-overdue", useUnmergedTree = true).assertDoesNotExist()
             mainClock.advanceTimeBy(1_100)
-            onNodeWithTag("operation-budget-overdue").assertIsDisplayed()
-            onNodeWithTag("operation-budget-expected").assertDoesNotExist()
+            onNodeWithTag("operation-budget-overdue", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithTag("operation-budget-expected", useUnmergedTree = true).assertDoesNotExist()
             assertTrue(timeline.operations.value.all { it.steps.isEmpty() })
             onNodeWithTag("operation-row:${operation.id.value}").performClick()
             mainClock.advanceTimeByFrame()
             onNodeWithTag("operation-details:${operation.id.value}").assertIsDisplayed()
-            onNodeWithTag("operation-budget-overdue").assertIsDisplayed()
+            onNodeWithTag("operation-budget-overdue", useUnmergedTree = true).assertIsDisplayed()
             runOnIdle { operation.succeed() }
             mainClock.advanceTimeByFrame()
-            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
+            onNodeWithTag("operation-budget-overdue", useUnmergedTree = true).assertDoesNotExist()
 
             onNodeWithTag("operation-back").performClick()
             mainClock.advanceTimeByFrame()
             onNodeWithTag("operation-row:${untimed.id.value}").performClick()
             mainClock.advanceTimeByFrame()
             onNodeWithTag("operation-details:${untimed.id.value}").assertIsDisplayed()
-            onNodeWithTag("operation-budget-expected").assertDoesNotExist()
-            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
+            onNodeWithTag("operation-budget-expected", useUnmergedTree = true).assertDoesNotExist()
+            onNodeWithTag("operation-budget-overdue", useUnmergedTree = true).assertDoesNotExist()
         }
 
     @Test fun panelControlsLeaveOperationsAloneButLocalClearDiscardsRunningHistory() {
