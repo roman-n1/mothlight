@@ -39,4 +39,5 @@
     <string name="saved_log_export_title">Сохранить отчёт с логами</string>
     <string name="refresh_lab_title">Лаборатория обновления · тестовые данные</string>
     <string name="refresh_lab_fail">Сломать обновление</string>
+    <string name="report_open_file">Открыть отчёт Mothlight</string>
 </resources>
