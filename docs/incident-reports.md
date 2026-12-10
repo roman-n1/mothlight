@@ -100,10 +100,13 @@ show the same preview/confirmation itself.
 
 In **Open report**, choose the baseline file first, then **Compare with
 another file**. Only unique checkpoint keys from the same workflow are
-matched; differences follow the first report's saved order. If nothing can
-be matched or history is incomplete, the viewer says so. A missing step
-does not prove it never ran. Older files and current incident files are
-viewable but not comparable because they do not have these identifiers.
+matched; differences follow the first report's saved order. Both statuses
+reflect each operation at export time, even if the checkpoints cannot be
+compared. Different overall statuses with identical matched outcomes do not
+identify a failing checkpoint. If nothing can be matched or history is
+incomplete, the viewer says so. A missing step does not prove it never ran.
+Older files and current incident files are viewable but not comparable
+because they do not have these identifiers.
 Nothing is uploaded, replayed or added to live history.
 
 Try it with the synthetic [successful catalog report](examples/catalog-success.json)
