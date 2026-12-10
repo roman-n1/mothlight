@@ -34,6 +34,7 @@ kotlin {
             implementation("org.jetbrains.compose.components:components-resources:1.12.2")
         }
         jvmMain.dependencies { implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0") }
+        androidMain.dependencies { implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0") }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation("org.jetbrains.compose.ui:ui-test:1.12.2")
