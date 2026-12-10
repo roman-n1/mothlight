@@ -37,4 +37,5 @@
     <string name="article_error">Не удалось загрузить полный текст статьи. Попробуйте ещё раз.</string>
     <string name="article_cached">Не удалось обновить статью. Показан сохранённый полный текст.</string>
     <string name="saved_log_export_title">Сохранить отчёт с логами</string>
+    <string name="report_open_file">Открыть отчёт Mothlight</string>
 </resources>

@@ -293,4 +293,24 @@
     <string name="incident_title">Incident reports</string>
     <string name="incident_hint">Choose an operation to review explicitly linked HTTP, SQL and log metadata. No payloads or labels are included.</string>
     <string name="incident_review">Review incident report</string>
+    <string name="report_viewer_title">Open report</string>
+    <string name="report_viewer_open">Open report file</string>
+    <string name="report_viewer_close">Close report</string>
+    <string name="report_viewer_empty">Open a Mothlight operation or incident report. Live recordings are not changed.</string>
+    <string name="report_viewer_too_large">Report exceeds the 128 KiB limit.</string>
+    <string name="report_viewer_invalid">This file is not a valid Mothlight report.</string>
+    <string name="report_viewer_unsupported">This report format or version is not supported.</string>
+    <string name="report_viewer_read_failed">Could not read the selected file.</string>
+    <string name="report_viewer_summary">Operation #%1$s · %2$s · %3$s ms</string>
+    <string name="report_viewer_step">Step %1$s · %2$s · +%3$s ms</string>
+    <string name="report_viewer_events">Linked events in the report</string>
+    <string name="report_viewer_omitted_steps">Omitted steps: %1$s</string>
+    <string name="report_viewer_omitted_links">Omitted links: %1$s</string>
+    <string name="report_viewer_http_response">HTTP %1$s · %2$s ms</string>
+    <string name="report_viewer_http_failed">HTTP request failed · %1$s ms</string>
+    <string name="report_viewer_http_pending">HTTP request was still running</string>
+    <string name="report_viewer_sql">SQL · %1$s · %2$s ms</string>
+    <string name="report_viewer_log">Log level: %1$s</string>
+    <string name="report_viewer_log_kind">log</string>
+    <string name="report_viewer_event_unavailable">%1$s: details unavailable in this report</string>
 </resources>

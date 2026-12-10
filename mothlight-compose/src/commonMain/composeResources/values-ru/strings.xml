@@ -293,4 +293,24 @@
     <string name="incident_title">Отчёты об инцидентах</string>
     <string name="incident_hint">Выберите операцию, чтобы увидеть связанные с ней метаданные HTTP, SQL и логов. Содержимое и подписи не включаются.</string>
     <string name="incident_review">Просмотр отчёта об инциденте</string>
+    <string name="report_viewer_title">Просмотр отчёта</string>
+    <string name="report_viewer_open">Открыть файл отчёта</string>
+    <string name="report_viewer_close">Закрыть отчёт</string>
+    <string name="report_viewer_empty">Откройте отчёт Mothlight об операции или инциденте. Текущая история отладки не изменится.</string>
+    <string name="report_viewer_too_large">Размер отчёта превышает 128 КиБ.</string>
+    <string name="report_viewer_invalid">В файле нет корректного отчёта Mothlight.</string>
+    <string name="report_viewer_unsupported">Формат или версия отчёта не поддерживаются.</string>
+    <string name="report_viewer_read_failed">Не удалось прочитать выбранный файл.</string>
+    <string name="report_viewer_summary">Операция №%1$s · %2$s · %3$s мс</string>
+    <string name="report_viewer_step">Шаг %1$s · %2$s · +%3$s мс</string>
+    <string name="report_viewer_events">Связанные события в отчёте</string>
+    <string name="report_viewer_omitted_steps">Пропущено шагов: %1$s</string>
+    <string name="report_viewer_omitted_links">Пропущено связей: %1$s</string>
+    <string name="report_viewer_http_response">HTTP %1$s · %2$s мс</string>
+    <string name="report_viewer_http_failed">Ошибка HTTP-запроса · %1$s мс</string>
+    <string name="report_viewer_http_pending">HTTP-запрос ещё выполнялся</string>
+    <string name="report_viewer_sql">SQL · %1$s · %2$s мс</string>
+    <string name="report_viewer_log">Уровень лога: %1$s</string>
+    <string name="report_viewer_log_kind">лог</string>
+    <string name="report_viewer_event_unavailable">%1$s: подробностей в отчёте нет</string>
 </resources>

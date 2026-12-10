@@ -42,8 +42,10 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
     DisposableEffect(demo) { onDispose { demo.close() } }
     LaunchedEffect(demo) { demo.firstFrame(); demo.initialize() }
     val exportTitle = stringResource(Res.string.saved_log_export_title)
-    val tools = remember(demo, ownerFrame, exportTitle) {
+    val reportOpenTitle = stringResource(Res.string.report_open_file)
+    val tools = remember(demo, ownerFrame, exportTitle, reportOpenTitle) {
         mothlightTools(demo.mothlight) {
+            tool(reportViewerTool({ openDesktopReport(ownerFrame, reportOpenTitle) }))
             tool(databaseTool(demo.databaseSource))
             tool(roomSubscriptionsTool(demo.mothlight))
             tool(savedLogsTool(demo.mothlight, demo.savedLogs, System::currentTimeMillis, { report, json ->
