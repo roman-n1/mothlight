@@ -87,7 +87,9 @@ private fun ReaderBody(
             Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(16.dp)) {
                     Text(stringResource(Res.string.operation_error))
-                    TextButton(enabled = !busy, onClick = refresh) { Text(stringResource(Res.string.retry)) }
+                    TextButton(enabled = !busy, modifier = Modifier.testTag("leaf-refresh-retry"), onClick = refresh) {
+                        Text(stringResource(Res.string.retry))
+                    }
                 }
             }
         }
@@ -125,7 +127,8 @@ private fun ReaderBody(
                         Text(article.summary, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(modifier = Modifier.testTag("read-article"), onClick = { open(article) }) { Text(stringResource(Res.string.read_article)) }
-                            TextButton(enabled = !busy && ready, onClick = { bookmark(article.id) }) {
+                            TextButton(enabled = !busy && ready, modifier = Modifier.testTag("leaf-bookmark:${article.id}"),
+                                onClick = { bookmark(article.id) }) {
                                 Text(stringResource(if (saved) Res.string.remove_saved else Res.string.save_article))
                             }
                         }

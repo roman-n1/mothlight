@@ -198,9 +198,10 @@
     <string name="database_no_matches">No matching tables.</string>
     <string name="database_close">Close</string>
     <string name="database_range">%1$s–%2$s of %3$s rows</string>
-    <string name="database_untracked">Live refresh · row matching unavailable</string>
-    <string name="database_live">Live · current page</string>
+    <string name="database_row_matching_unavailable">Current page · row matching unavailable</string>
+    <string name="database_row_matching_by_key">Current page · rows matched by primary key</string>
     <string name="database_changes">Changes (%1$s)</string>
+    <string name="database_refresh_page">Refresh current page</string>
     <string name="database_no_rows">No rows on this page.</string>
     <string name="database_row_detail">Row details</string>
     <string name="database_change_scope">Latest changes on this page. Rows can enter or leave when page boundaries shift.</string>
