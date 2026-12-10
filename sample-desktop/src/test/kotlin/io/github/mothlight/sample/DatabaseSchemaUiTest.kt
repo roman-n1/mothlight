@@ -62,6 +62,53 @@ class DatabaseSchemaUiTest {
         runOnIdle { assertEquals(2, active) }
     }
 
+    @Test fun refreshesCurrentPageWithoutInvalidationOrExtraCollectors() = runDesktopComposeUiTest(width = 900, height = 850) {
+        var active = 0
+        var latest = "second page before"
+        var fail = false
+        val offsets = mutableListOf<Int>()
+        val source = object : DatabaseSource {
+            override suspend fun tables() = listOf("items")
+            override suspend fun page(table: String, limit: Int, offset: Int): DatabasePage {
+                offsets += offset
+                check(!fail) { "Fixture page read failed" }
+                val rows = listOf(listOf(DatabaseCell.Text((offset + 1).toString()),
+                    DatabaseCell.Text(if (offset == 0) "first page" else latest)))
+                return DatabasePage(table, listOf("id", "name"), rows, 51, offset, limit)
+            }
+            override suspend fun schema(table: String) = DatabaseSchema.Available(listOf(
+                DatabaseColumn("id", "INTEGER", true, 1),
+                DatabaseColumn("name", "TEXT", false, 0),
+            ))
+            override fun changes() = flow {
+                active++
+                try { emit(Unit); awaitCancellation() } finally { active-- }
+            }
+        }
+        val tools = MothlightTools(listOf(databaseTool(source)))
+        val mothlight = Mothlight()
+        setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+        onNodeWithTag("database-picker").performClick()
+        onNodeWithText("items").performClick()
+        onNodeWithText("first page").assertIsDisplayed()
+        onNodeWithTag("database-next-page").performClick()
+        onNodeWithText("second page before").assertIsDisplayed()
+        runOnIdle { latest = "second page after" }
+        onNodeWithText("second page before").assertIsDisplayed()
+
+        onNodeWithTag("database-refresh-page").performClick()
+        onNodeWithText("second page after").assertIsDisplayed()
+        runOnIdle { assertEquals(listOf(0, 50, 50), offsets); assertEquals(2, active); fail = true }
+        onNodeWithTag("database-refresh-page").performClick()
+        onNodeWithText("second page after").assertDoesNotExist()
+        runOnIdle { assertEquals(1, active); fail = false; latest = "second page recovered" }
+
+        onNodeWithTag("database-refresh-page").performClick()
+        onNodeWithText("second page recovered").assertIsDisplayed()
+        runOnIdle { assertEquals(listOf(0, 50, 50, 50, 50), offsets); assertEquals(2, active) }
+    }
+
     @Test fun displaysRealIndexAndForeignKeyMetadataOnNarrowDesktop() = runDesktopComposeUiTest(width = 390, height = 780) {
         BundledSQLiteDriver().open(":memory:").use { connection ->
             connection.execSQL("CREATE TABLE parent (a TEXT NOT NULL, b INTEGER NOT NULL, PRIMARY KEY(a, b))")

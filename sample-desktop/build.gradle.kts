@@ -10,7 +10,7 @@ dependencies {
     implementation("org.jetbrains.compose.components:components-resources:1.12.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     implementation("io.ktor:ktor-client-cio:3.6.1")
-    testImplementation("io.ktor:ktor-client-mock:3.6.1")
+    implementation("io.ktor:ktor-client-mock:3.6.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     testImplementation(kotlin("test"))
     testImplementation("org.jetbrains.compose.ui:ui-test:1.12.2")

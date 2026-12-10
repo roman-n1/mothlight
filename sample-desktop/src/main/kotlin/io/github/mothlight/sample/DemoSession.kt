@@ -18,10 +18,17 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/** Public DEV API over HTTPS; injectable transport keeps automated tests offline. */
-class DemoSession(databaseFile: File = defaultDatabaseFile(), engine: HttpClientEngine = CIO.create()) {
+/** Public DEV API over HTTPS, or a separately scoped fixture transport. */
+class DemoSession(
+    databaseFile: File = defaultDatabaseFile(),
+    engine: HttpClientEngine = CIO.create(),
+    private val onClosed: () -> Unit = {},
+) {
+    private val closed = AtomicBoolean()
+    internal val operationTimeline = OperationTimeline()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val mothlight = Mothlight(redactor = Redactor(captureJsonBodies = true, bodyLimit = 128 * 1024)).apply { setEnabled(true) }
     private val database = Room.databaseBuilder<DemoDatabase>(databaseFile.absolutePath)
@@ -69,21 +76,44 @@ class DemoSession(databaseFile: File = defaultDatabaseFile(), engine: HttpClient
     }
 
     suspend fun refresh() = perform {
-        // Sequential requests avoid bursts against the public API. Commit only a complete refresh.
-        val incoming = articleFeeds.flatMap { feed ->
-            val response = client.get("https://dev.to/api/articles") {
-                parameter("tag", feed.tag)
-                parameter("per_page", 10)
-                header(HttpHeaders.Accept, "application/vnd.forem.api-v1+json")
-                header(HttpHeaders.UserAgent, "Mothlight-Reader-Demo/0.1")
+        val operation = operationTimeline.begin("Refresh catalog")
+        try {
+            // Keep sequential fetch/decode and commit only a complete catalog.
+            val incoming = try {
+                articleFeeds.flatMap { feed ->
+                    val checkpoints = refreshCheckpoints.getValue(feed.tag)
+                    val response = operation.observe(checkpoints.http) {
+                        val response = client.get("https://dev.to/api/articles") {
+                            parameter("tag", feed.tag)
+                            parameter("per_page", 10)
+                            header(HttpHeaders.Accept, "application/vnd.forem.api-v1+json")
+                            header(HttpHeaders.UserAgent, "Mothlight-Reader-Demo/0.1")
+                        }
+                        check(response.status == HttpStatusCode.OK) { "Catalog HTTP ${response.status.value}" }
+                        response
+                    }
+                    operation.observe(checkpoints.decode) {
+                        decodeArticles(response.bodyAsText(), feed.publication.id)
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                operation.checkpoint(commitCheckpoint.key, commitCheckpoint.label, OperationStepOutcome.Skipped)
+                throw failure
             }
-            check(response.status == HttpStatusCode.OK) { "Catalog HTTP ${response.status.value}" }
-            decodeArticles(response.bodyAsText(), feed.publication.id)
+            // One DEV article may occur in multiple feeds; keep a single stable owner.
+            val unique = incoming.distinctBy { it.id }
+            operation.observe(commitCheckpoint) { dao.replaceCatalog(unique) }
+            operation.succeed()
+            log("DEV catalog stored: ${unique.size} articles")
+        } catch (cancelled: CancellationException) {
+            operation.cancel()
+            throw cancelled
+        } catch (failure: Exception) {
+            operation.fail()
+            throw failure
         }
-        // One DEV article may occur in several tag feeds; retain a stable single owner.
-        val unique = incoming.distinctBy { it.id }
-        dao.replaceCatalog(unique)
-        log("DEV catalog stored: ${unique.size} articles")
     }
 
     fun articleContent(id: Long): Flow<ArticleContent?> = dao.articleContent(id)
@@ -134,8 +164,40 @@ class DemoSession(databaseFile: File = defaultDatabaseFile(), engine: HttpClient
         val id = sequence.incrementAndGet()
         mothlight.logs.record(LogEntry("log-$id", now(), LogLevel.INFO, "Reader", message))
     }
-    fun close() { scope.cancel(); client.close(); transport.close(); database.close() }
+    fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        scope.cancel()
+        client.close()
+        transport.close()
+        database.close()
+        onClosed()
+    }
     private fun now() = System.currentTimeMillis()
+}
+
+private data class RefreshCheckpoint(val key: OperationStepKey.Checkpoint, val label: String)
+private data class FeedCheckpoints(val http: RefreshCheckpoint, val decode: RefreshCheckpoint)
+
+private val refreshCheckpoints = articleFeeds.associate { feed ->
+    feed.tag to FeedCheckpoints(
+        RefreshCheckpoint(OperationStepKey.Checkpoint("refresh.${feed.tag}.http"), "HTTP response · ${feed.tag}"),
+        RefreshCheckpoint(OperationStepKey.Checkpoint("refresh.${feed.tag}.decode"), "Validate catalog · ${feed.tag}"),
+    )
+}
+private val commitCheckpoint = RefreshCheckpoint(OperationStepKey.Checkpoint("refresh.commit"), "Commit catalog to Room")
+
+private suspend fun <T> OperationHandle.observe(point: RefreshCheckpoint, action: suspend () -> T): T {
+    val result = try {
+        action()
+    } catch (cancelled: CancellationException) {
+        checkpoint(point.key, point.label, OperationStepOutcome.Cancelled)
+        throw cancelled
+    } catch (failure: Exception) {
+        checkpoint(point.key, point.label, OperationStepOutcome.Failed)
+        throw failure
+    }
+    checkpoint(point.key, point.label, OperationStepOutcome.Succeeded)
+    return result
 }
 
 private fun defaultDatabaseFile(): File {

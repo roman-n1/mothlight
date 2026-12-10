@@ -101,6 +101,26 @@ No API key is required. Requests have timeouts; failed refreshes leave the cache
 JSON capture is capped at 128 KiB per response in this sample. Query parameters
 are redacted by Mothlight as usual.
 
+### Leaf refresh lab: HTTP 200, stale feed
+
+Run the deterministic Desktop lab without an API key:
+
+```shell
+MOTHLIGHT_REFRESH_LAB=1 ./gradlew :sample-desktop:run
+```
+
+1. Wait for **Field notes · revision A**, then bookmark it.
+2. Click **Break refresh**. HTTP shows three new 200 responses, but the article stays at revision A.
+3. In **Debug panel → Operations**, open the failed refresh and choose **Compare with a successful run**.
+   The first visible difference is validation of the webdev catalog; the Room commit was skipped.
+4. Click **Try again**. Revision B replaces the same article, and the bookmark stays.
+
+Only in this explicitly labeled lab, the first feed offers revision B while the last feed
+returns an object where the reader expects a list. The next valid refresh commits
+the full catalog. All responses come from fixtures and Room uses a new temporary
+database per window, removed on normal close. The default launch uses the live DEV
+API and the usual database, with no fault button.
+
 The Android sample still uses a mock transport. Desktop automated tests inject
 MockEngine for deterministic offline checks. To also run the live HTTPS smoke test:
 
