@@ -1,7 +1,12 @@
 package io.github.mothlight.room3
 
 import androidx.room3.*
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import kotlin.io.path.createTempDirectory
 import io.github.mothlight.DatabaseBrowser
 import io.github.mothlight.DatabaseCell
 import io.github.mothlight.DatabaseForeignKeyAction
@@ -26,6 +31,7 @@ data class ItemNote(@PrimaryKey val id: Int, val itemId: Int)
 
 @Dao interface ItemDao {
     @Insert suspend fun insert(item: Item)
+    @Insert suspend fun insertNote(note: ItemNote)
     @Query("UPDATE items SET name = :name WHERE id = 1") suspend fun rename(name: String)
 }
 @Database(entities = [Item::class, ItemNote::class], version = 1, exportSchema = false)
@@ -77,6 +83,81 @@ class RoomDatabaseSourceTest {
                 assertEquals(DatabaseCell.Text("after"), snapshots.receive().rows.single()[1])
             } finally { job.cancelAndJoin() }
         } finally { db.close() }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun unrelatedInvalidationDoesNotRefreshSelectedPage() = runTest {
+        val db = Room.inMemoryDatabaseBuilder<TestDatabase>()
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
+        try {
+            val dao = db.items()
+            dao.insert(Item(1, "before", "private"))
+            val browser = DatabaseBrowser(RoomDatabaseSource(db))
+            var pagesRead = 0
+            val pages = Channel<io.github.mothlight.DatabasePage>(Channel.UNLIMITED)
+            val noteSignals = Channel<Set<String>>(Channel.UNLIMITED)
+            val pageJob = backgroundScope.launch {
+                browser.page("items").collect { pagesRead++; pages.send(it) }
+            }
+            val witness = backgroundScope.launch {
+                db.invalidationTracker.createFlow("item_notes").collect { noteSignals.send(it) }
+            }
+            try {
+                assertEquals(DatabaseCell.Text("before"), pages.receive().rows.single()[1])
+                assertEquals(setOf("item_notes"), noteSignals.receive())
+                dao.insertNote(ItemNote(1, 1))
+                assertEquals(setOf("item_notes"), noteSignals.receive())
+                runCurrent()
+                assertEquals(1, pagesRead)
+                dao.rename("after")
+                assertEquals(DatabaseCell.Text("after"), pages.receive().rows.single()[1])
+                assertEquals(2, pagesRead)
+            } finally {
+                pageJob.cancelAndJoin()
+                witness.cancelAndJoin()
+            }
+        } finally { db.close() }
+    }
+
+    @Test fun pageCountAndRowsShareOneSnapshotDuringConcurrentCommit() = runTest {
+        val folder = createTempDirectory("mothlight-room-page").toFile()
+        val path = folder.resolve("test.db").absolutePath
+        val sqlite = BundledSQLiteDriver()
+        var inserted = false
+        val driver = object : SQLiteDriver {
+            override fun open(fileName: String): SQLiteConnection {
+                val connection = sqlite.open(fileName)
+                return object : SQLiteConnection by connection {
+                    override fun prepare(sql: String): SQLiteStatement {
+                        // This executes after the inspector finished its COUNT, but before reading rows.
+                        if (!inserted && sql.endsWith("""SELECT * FROM main."items" LIMIT 0""")) {
+                            sqlite.open(path).use { writer ->
+                                writer.execSQL("INSERT INTO items VALUES (2, 'after', 'private')")
+                            }
+                            inserted = true
+                        }
+                        return connection.prepare(sql)
+                    }
+                }
+            }
+        }
+        try {
+            val db = Room.databaseBuilder<TestDatabase>(path)
+                .setDriver(driver).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
+            try {
+                db.items().insert(Item(1, "before", "private"))
+                val source = RoomDatabaseSource(db)
+                val before = source.page("items", limit = 50, offset = 1)
+                assertTrue(inserted)
+                assertEquals(1L, before.totalRows)
+                assertTrue(before.rows.isEmpty())
+                val after = source.page("items", limit = 50, offset = 1)
+                assertEquals(2L, after.totalRows)
+                assertEquals(DatabaseCell.Text("after"), after.rows.single()[1])
+            } finally { db.close() }
+        } finally { folder.deleteRecursively() }
     }
 
     @Test fun actualRoomInvalidationRefreshesVisibleRows() = runTest {

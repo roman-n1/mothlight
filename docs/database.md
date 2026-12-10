@@ -30,9 +30,11 @@ Remember the tools in Compose. To attach multiple databases, give each tool a
 unique ID, for example `databaseTool(cache, id = "cache-database")`.
 
 The Room adapters use reader connections and InvalidationTracker. All discovered
-tables are browsable, including tables outside Room's entity model. Room still
-refreshes the visible page when a tracked table changes. A write to an untracked
-table alone does not trigger a refresh; reopen its page to read the latest rows.
+tables are browsable, including tables outside Room's entity model. For a tracked
+table, the Data page refreshes only when Room reports a change to that table, not
+on a write to an unrelated table. Table-list and schema observation are unchanged.
+A write to an untracked table alone does not trigger a refresh. Use **Refresh
+current page** to reread the same table and offset, including after a read error.
 No polling, global registry or retained collector is created. Switching away or
 removing the panel cancels observation.
 The host closes its database when appropriate; Mothlight never closes it.
@@ -45,7 +47,10 @@ Select a row to read and copy its full captured cells, including columns past
 the first 32 shown in the grid. The grid reads pages
 (50 rows by default, capped at 200). Identifiers must match discovered tables and are quoted. Paging orders by
 all columns for stable ordering in an unchanged table; inserts/deletes can shift
-offsets. Counts and rows are separate reads, not a transactional snapshot.
+offsets. The Room 2 and Room 3 adapters read the catalog, count and rows inside
+one deferred reader transaction for each page. This snapshot does not span
+different pages. With the generic SQLite adapter, count and rows are separate
+reads unless the host supplies its own consistent read scope.
 There is no arbitrary SQL execution or mutation API in the browser.
 
 NULL is preserved; BLOB bytes are not retained. Cell text is capped and known
@@ -53,10 +58,10 @@ sensitive column names are masked through `Redactor`. Supply additional sensitiv
 keys for your schema. This is not general-purpose anonymization: non-sensitive
 columns can still contain private application data.
 
-## Live row changes
+## Compare row changes
 
 On **Data**, the first read establishes a baseline for the current table and
-page. On subsequent invalidations, the inspector compares captured cells by
+page. On subsequent invalidations or a manual refresh, the inspector compares captured cells by
 primary key, including composite keys. Changed cells are highlighted in the
 grid. **Changes** shows the latest non-empty batch with old and new values,
 as well as rows that appeared or left the page. Other invalidations with no
@@ -65,8 +70,8 @@ visible differences preserve that batch.
 The comparison covers the current page and resets when you change table or
 page, open Schema or leave the inspector. Room may combine writes into one
 invalidation. Rows can cross page boundaries, so appearing and leaving describe
-page membership. Unavailable schema or ambiguous keys fall back to live page
-refresh. Masked values, omitted BLOB bytes and text beyond the capture limit
+page membership. Unavailable schema or ambiguous keys still allow page refresh,
+but without matching rows. Masked values, omitted BLOB bytes and text beyond the capture limit
 cannot be compared.
 
 ## Column schema
