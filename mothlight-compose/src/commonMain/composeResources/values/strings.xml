@@ -198,9 +198,10 @@
     <string name="database_no_matches">No matching tables.</string>
     <string name="database_close">Close</string>
     <string name="database_range">%1$s–%2$s of %3$s rows</string>
-    <string name="database_untracked">Live refresh · row matching unavailable</string>
-    <string name="database_live">Live · current page</string>
+    <string name="database_row_matching_unavailable">Current page · row matching unavailable</string>
+    <string name="database_row_matching_by_key">Current page · rows matched by primary key</string>
     <string name="database_changes">Changes (%1$s)</string>
+    <string name="database_refresh_page">Refresh current page</string>
     <string name="database_no_rows">No rows on this page.</string>
     <string name="database_row_detail">Row details</string>
     <string name="database_change_scope">Latest changes on this page. Rows can enter or leave when page boundaries shift.</string>
@@ -248,6 +249,8 @@
     <string name="room_subscriptions_recording_paused">Recording is off. Only new subscriptions started after recording resumes will appear.</string>
     <string name="room_subscription_identity">#%1$s · %2$s</string>
     <string name="room_subscription_emissions">Values observed: %1$s</string>
+    <string name="room_subscription_burst">Burst observed: 5 values within 1 second</string>
+    <string name="room_subscription_shared_label">Active with this label: %1$s</string>
     <string name="room_subscription_flow">Flow</string>
     <string name="room_subscription_rx_observable">RxJava Observable</string>
     <string name="room_subscription_rx_flowable">RxJava Flowable</string>

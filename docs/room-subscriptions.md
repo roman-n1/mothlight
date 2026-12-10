@@ -62,6 +62,14 @@ Room 3 articles, publications and bookmarks collections.
 
 - A value is counted as it crosses the wrapper toward the consumer. It is not a
   row count, an invalidation count, or a count of SQL executions.
+- **Burst observed** means at least five values crossed one wrapper within
+  any one-second monotonic window. The marker stays on that retained row even
+  after the stream slows or ends; it does not report a live rate or prove
+  redundant work. A synchronous first load can legitimately produce a burst.
+- **Active with this label** counts the retained active rows with the same
+  displayed label, across Flow and RxJava. The hint disappears when only one
+  remains. It can reveal overlapping collectors, but does not prove a leak:
+  independent screens may intentionally observe the same DAO.
 - Flow distinguishes normal completion, cancellation (including short-circuit
   operators such as `first`), source failure, and collector failure. Rx records
   completion, source error, and disposal/cancellation signalled at the adapter.
@@ -72,6 +80,7 @@ Room 3 articles, publications and bookmarks collections.
   never causes a still-running subscription to reappear. The list is bounded and
   therefore isn't a complete inventory of live Room observers.
 - The recorder retains a static label (up to 120 characters), local ID, transport,
-  status and emission count. Use a constant label such as the DAO method name:
+  status, emission count, and a bounded burst marker. No emission times are
+  exported. Use a constant label such as the DAO method name:
   results, values bound to SQL, exceptions, and exception messages are not
   captured, but the label itself is deliberately displayed as supplied.
