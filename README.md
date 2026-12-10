@@ -25,11 +25,11 @@ A request failed. A row changed, but the screen didn't. Startup took longer than
 ## See it in action
 
 <p align="center">
-  <img src="assets/readme/operation-comparison.png" width="920" alt="Mothlight Operations comparing a successful catalog refresh with a failed run and highlighting the first differing validation step.">
+  <a href="assets/readme/operation-comparison.png"><img src="assets/readme/operation-comparison.png" width="920" alt="Mothlight Operations comparing a successful catalog refresh with a failed run and highlighting the first differing validation step."></a>
 </p>
 
 **Find where a run diverged.** Compare two recorded refreshes to see the first
-checkpoint with a different outcome. [Operation timeline](docs/operation-timeline.md)
+checkpoint with a different outcome. [Reproduce a stale feed after HTTP 200](#leaf-refresh-lab-http-200-stale-feed) · [Operation timeline](docs/operation-timeline.md)
 
 | Inspect a failed response | Follow a row change |
 | --- | --- |
@@ -86,7 +86,8 @@ samples and generated code are outside the rule. See the
 
 ## Try it
 
-Requires JDK 21 for the build and Android SDK 37. JVM artifacts target Java 17.
+For a source build, install **JDK 25** for the [Gradle daemon](gradle/gradle-daemon-jvm.properties),
+**JDK 21** for the Desktop sample toolchain, and **Android SDK 37**. JVM artifacts target Java 17.
 The source build uses Kotlin 2.4.21, Compose Multiplatform 1.12.2 and AGP 9.5.0.
 Android minimum SDK: 23.
 
@@ -119,7 +120,8 @@ are redacted by Mothlight as usual.
 
 ### Leaf refresh lab: HTTP 200, stale feed
 
-Run the deterministic Desktop lab without an API key:
+Run the deterministic Desktop lab without an API key. The initial Gradle build
+may download dependencies; the lab itself uses fixtures, not the live DEV API:
 
 ```shell
 MOTHLIGHT_REFRESH_LAB=1 ./gradlew :sample-desktop:run
