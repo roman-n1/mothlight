@@ -21,6 +21,23 @@ class RoomDatabaseSource(private val database: RoomDatabase, redactor: Redactor 
     override fun changes(): Flow<Unit> = flow {
         val names = tables()
         if (names.isEmpty()) { emit(Unit); return@flow }
-        emitAll(database.invalidationTracker.createFlow(*names.toTypedArray(), emitInitialState = true).map { Unit })
+        val tracker = database.invalidationTracker
+        val observed = try {
+            tracker.createFlow(*names.toTypedArray(), emitInitialState = true)
+        } catch (_: IllegalArgumentException) {
+            // Room validates names synchronously. An uncollected flow installs no observer.
+            // Keep every physical table readable, but collect only one flow for tracked names.
+            val tracked = names.filter { name ->
+                try {
+                    tracker.createFlow(name, emitInitialState = false)
+                    true
+                } catch (_: IllegalArgumentException) {
+                    false
+                }
+            }
+            if (tracked.isEmpty()) { emit(Unit); return@flow }
+            tracker.createFlow(*tracked.toTypedArray(), emitInitialState = true)
+        }
+        emitAll(observed.map { Unit })
     }
 }

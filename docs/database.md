@@ -29,9 +29,12 @@ Android host does not need Compose source or the Compose compiler plugin.
 Remember the tools in Compose. To attach multiple databases, give each tool a
 unique ID, for example `databaseTool(cache, id = "cache-database")`.
 
-The Room adapters use reader connections and InvalidationTracker. A DAO write
-refreshes the currently visible page. No polling, global registry or retained
-collector is created. Switching away or removing the panel cancels observation.
+The Room adapters use reader connections and InvalidationTracker. All discovered
+tables are browsable, including tables outside Room's entity model. Room still
+refreshes the visible page when a tracked table changes. A write to an untracked
+table alone does not trigger a refresh; reopen its page to read the latest rows.
+No polling, global registry or retained collector is created. Switching away or
+removing the panel cancels observation.
 The host closes its database when appropriate; Mothlight never closes it.
 Errors produce a localized unavailable state rather than a silent frozen view.
 Legacy Room databases built with SupportSQLiteOpenHelper rather than setDriver
