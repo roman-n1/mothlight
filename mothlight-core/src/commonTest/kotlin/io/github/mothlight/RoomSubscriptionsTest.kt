@@ -5,6 +5,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.*
 import kotlin.test.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class RoomSubscriptionsTest {
     @Test fun wrappingDoesNotCollectAndEachCollectorHasItsOwnRow() = runTest {
@@ -53,6 +55,78 @@ class RoomSubscriptionsTest {
             recorder.snapshot.value.records.map { it.status })
         assertEquals(listOf(2L, 1L, 0L, 1L), recorder.snapshot.value.records.map { it.emissions })
         assertFalse(recorder.snapshot.value.toString().contains("private-"))
+    }
+
+    @Test fun burstIsOneSlidingMonotonicWindowAndStaysOnTheRetainedRow() = runTest {
+        val clock = TestTimeSource()
+        val recorder = RoomSubscriptions(capacity = 2, timeSource = clock).apply { setEnabled(true) }
+        val run = recorder.begin("fast", RoomSubscriptionKind.RxObservable)
+        val id = recorder.snapshot.value.records.single().id
+
+        run.emission()
+        clock += 1001.milliseconds // The first emission must not count in a new window.
+        run.emission()
+        repeat(3) { clock += 250.milliseconds; run.emission() }
+        assertEquals(5L, recorder.snapshot.value.records.single().emissions)
+        assertTrue(recorder.diagnostics.value.burstIds.isEmpty())
+        clock += 250.milliseconds // Fifth value exactly one second after the new window started.
+        run.emission()
+        assertEquals(setOf(id), recorder.diagnostics.value.burstIds)
+        assertEquals(recorder.snapshot.value, recorder.diagnostics.value.snapshot)
+        run.complete()
+        clock += 1001.milliseconds
+        assertEquals(setOf(id), recorder.diagnostics.value.burstIds)
+    }
+
+    @Test fun sharedLabelsCountOnlyRetainedActiveRowsAcrossKinds() = runTest {
+        val recorder = RoomSubscriptions(capacity = 3).apply { setEnabled(true) }
+        val a = recorder.begin(" Items ", RoomSubscriptionKind.Flow)
+        val b = recorder.begin("Items", RoomSubscriptionKind.RxObservable)
+        val c = recorder.begin("Items", RoomSubscriptionKind.RxFlowable)
+        assertEquals(mapOf("Items" to 3), recorder.diagnostics.value.sharedActiveLabels)
+        b.complete()
+        assertEquals(mapOf("Items" to 2), recorder.diagnostics.value.sharedActiveLabels)
+        recorder.begin("Other", RoomSubscriptionKind.Flow) // Evicts the oldest matching row.
+        assertTrue(recorder.diagnostics.value.sharedActiveLabels.isEmpty())
+        a.cancel() // No resurrection after eviction.
+        recorder.begin("Items", RoomSubscriptionKind.Flow)
+        assertEquals(mapOf("Items" to 2), recorder.diagnostics.value.sharedActiveLabels)
+        recorder.setEnabled(false)
+        assertTrue(recorder.diagnostics.value.sharedActiveLabels.isEmpty())
+        c.complete()
+        recorder.setEnabled(true)
+        assertTrue(recorder.diagnostics.value.sharedActiveLabels.isEmpty())
+    }
+
+    @Test fun burstWindowsAndMarkersCannotOutliveTheirRows() = runTest {
+        val recorder = RoomSubscriptions(capacity = 1, timeSource = TestTimeSource()).apply { setEnabled(true) }
+        val burst = recorder.begin("first", RoomSubscriptionKind.RxObservable)
+        val firstId = recorder.snapshot.value.records.single().id
+        repeat(5) { burst.emission() }
+        assertEquals(setOf(firstId), recorder.diagnostics.value.burstIds)
+        val evicting = recorder.begin("second", RoomSubscriptionKind.RxFlowable)
+        repeat(4) { evicting.emission() }
+        repeat(5) { burst.emission() }
+        assertTrue(recorder.diagnostics.value.burstIds.isEmpty())
+        recorder.setEnabled(false)
+        evicting.emission()
+        assertTrue(recorder.diagnostics.value.burstIds.isEmpty())
+        recorder.setEnabled(true)
+        val cleared = recorder.begin("cleared", RoomSubscriptionKind.Flow)
+        repeat(5) { cleared.emission() }
+        assertTrue(recorder.diagnostics.value.burstIds.isNotEmpty())
+        recorder.clear()
+        cleared.emission()
+        assertTrue(recorder.diagnostics.value.burstIds.isEmpty())
+        assertTrue(recorder.diagnostics.value.snapshot.records.isEmpty())
+    }
+
+    @Test fun wrappedFlowEmissionsContributeToTheSameClassifier() = runTest {
+        val recorder = RoomSubscriptions(capacity = 1, timeSource = TestTimeSource()).apply { setEnabled(true) }
+        assertEquals(listOf(1, 2, 3, 4, 5), recorder.observe("Flow", flowOf(1, 2, 3, 4, 5)).toList())
+        val record = recorder.snapshot.value.records.single()
+        assertEquals(RoomSubscriptionStatus.Completed, record.status)
+        assertEquals(setOf(record.id), recorder.diagnostics.value.burstIds)
     }
 
     @Test fun pauseClearAndEvictionCannotResurrectAnOldRecord() = runTest {

@@ -52,6 +52,7 @@ samples and generated code are outside the rule. See the
 | **What's really in the database?** | Browse live Room 2/3 table pages, trace SQLite execution, and inspect explicitly observed DAO subscriptions. |
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
 | **Where did this action stop?** | Follow an [explicit operation timeline](docs/operation-timeline.md) across the steps the host marks. |
+| **What can I share about this failure?** | Preview a [metadata-only incident report](docs/incident-reports.md) with one operation and its explicitly linked HTTP, SQL and log events. |
 | **Where is memory going?** | Keep platform memory readings visible over the app and inspect objects that outlive their expected lifetime. |
 | **What does my app need to explain?** | Add your own tools and localized tabs through the panel's plugin API. |
 
@@ -99,6 +100,26 @@ list and code line breaks; embedded media is represented by available alt text.
 No API key is required. Requests have timeouts; failed refreshes leave the cached feed intact.
 JSON capture is capped at 128 KiB per response in this sample. Query parameters
 are redacted by Mothlight as usual.
+
+### Leaf refresh lab: HTTP 200, stale feed
+
+Run the deterministic Desktop lab without an API key:
+
+```shell
+MOTHLIGHT_REFRESH_LAB=1 ./gradlew :sample-desktop:run
+```
+
+1. Wait for **Field notes · revision A**, then bookmark it.
+2. Click **Break refresh**. HTTP shows three new 200 responses, but the article stays at revision A.
+3. In **Debug panel → Operations**, open the failed refresh and choose **Compare with a successful run**.
+   The first visible difference is validation of the webdev catalog; the Room commit was skipped.
+4. Click **Try again**. Revision B replaces the same article, and the bookmark stays.
+
+Only in this explicitly labeled lab, the first feed offers revision B while the last feed
+returns an object where the reader expects a list. The next valid refresh commits
+the full catalog. All responses come from fixtures and Room uses a new temporary
+database per window, removed on normal close. The default launch uses the live DEV
+API and the usual database, with no fault button.
 
 The Android sample still uses a mock transport. Desktop automated tests inject
 MockEngine for deterministic offline checks. To also run the live HTTPS smoke test:

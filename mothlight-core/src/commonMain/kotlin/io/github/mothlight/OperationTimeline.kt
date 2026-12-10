@@ -205,6 +205,8 @@ class OperationHandle internal constructor(
     val id: OperationId,
     private val started: TimeMark,
 ) {
+    internal fun belongsTo(owner: OperationTimeline): Boolean = timeline === owner
+
     fun step(label: String, outcome: OperationStepOutcome) {
         timeline.recordStep(id, label, outcome, started.elapsedNow().inWholeMilliseconds, OperationStepKey.Unkeyed)
     }
