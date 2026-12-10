@@ -37,6 +37,35 @@ class ReportComparisonUiTest {
             runOnIdle { assertEquals(before, live.operations.value) }
         }
 
+    @Test fun showsBothReportedStatusesEvenWhenIdenticalCheckpointsCannotExplainTheFailure() =
+        runDesktopComposeUiTest(width = 360, height = 680) {
+            val mothlight = Mothlight().apply { setEnabled(true) }
+            val files = ArrayDeque(listOf(
+                file(OperationStepOutcome.Succeeded, workflow),
+                file(OperationStepOutcome.Succeeded, workflow, OperationStatus.Failed),
+                file(OperationStepOutcome.Succeeded, ReportWorkflow.Key("avatar.refresh"), OperationStatus.Running),
+                file(OperationStepOutcome.Succeeded, workflow),
+            ))
+            val tool = reportViewerTool({ ReportFileSelection.Bytes(files.removeFirst().encodeToByteArray()) })
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("report-viewer-open").performClick()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-baseline-status").assertIsDisplayed().assertTextEquals("Baseline report status: Succeeded")
+            onNodeWithTag("report-compare-second-status").assertIsDisplayed().assertTextEquals("Second report status: Failed")
+            onNodeWithTag("report-compare-equal-checkpoints").assertIsDisplayed().assertTextEquals(
+                "The reports show different overall statuses. No difference is visible in the matched checkpoints.",
+            )
+            onNodeWithTag("report-compare-key:reader.refresh.decode").assertDoesNotExist()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-unavailable").assertIsDisplayed()
+            onNodeWithTag("report-compare-baseline-status").assertTextEquals("Baseline report status: Succeeded")
+            onNodeWithTag("report-compare-second-status").assertTextEquals("Second report status: Running")
+            onNodeWithTag("report-compare-equal-checkpoints").assertDoesNotExist()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-second-status").assertTextEquals("Second report status: Succeeded")
+            onNodeWithTag("report-compare-equal-checkpoints").assertTextEquals("No outcome differences among matched checkpoints.")
+        }
+
     @Test fun exportsComparisonIdsOnlyAfterExplicitOptInAndSharesExactPreview() =
         runDesktopComposeUiTest(width = 480, height = 680) {
             val mothlight = Mothlight().apply { setEnabled(true) }
@@ -57,13 +86,27 @@ class ReportComparisonUiTest {
             runOnIdle { assertEquals(listOf(reviewed), shares) }
         }
 
-    private fun timeline(outcome: OperationStepOutcome) = OperationTimeline().apply {
+    private fun terminalStatusFor(outcome: OperationStepOutcome) =
+        if (outcome == OperationStepOutcome.Failed) OperationStatus.Failed else OperationStatus.Succeeded
+
+    private fun timeline(
+        outcome: OperationStepOutcome,
+        status: OperationStatus = terminalStatusFor(outcome),
+    ) = OperationTimeline().apply {
         begin("private-operation").apply {
             checkpoint(checkpoint, "private-step", outcome)
-            if (outcome == OperationStepOutcome.Failed) fail() else succeed()
+            when (status) {
+                OperationStatus.Running -> Unit
+                OperationStatus.Succeeded -> succeed()
+                OperationStatus.Failed -> fail()
+                OperationStatus.Cancelled -> cancel()
+            }
         }
     }
 
-    private fun file(outcome: OperationStepOutcome, workflow: ReportWorkflow.Key): String =
-        timeline(outcome).operations.value.single().exportComparableReport(workflow)
+    private fun file(
+        outcome: OperationStepOutcome,
+        workflow: ReportWorkflow.Key,
+        status: OperationStatus = terminalStatusFor(outcome),
+    ): String = timeline(outcome, status).operations.value.single().exportComparableReport(workflow)
 }

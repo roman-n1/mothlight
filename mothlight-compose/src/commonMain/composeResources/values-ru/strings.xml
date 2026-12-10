@@ -353,12 +353,15 @@
     <string name="report_compare_open">Сравнить с другим файлом</string>
     <string name="report_compare_back">Вернуться к первому отчёту</string>
     <string name="report_compare_order">Первый открытый отчёт взят за основу.</string>
+    <string name="report_compare_baseline_status">Статус первого отчёта: %1$s</string>
+    <string name="report_compare_second_status">Статус второго отчёта: %1$s</string>
     <string name="report_compare_missing">В обоих файлах нужны идентификаторы шагов.</string>
     <string name="report_compare_different">Эти файлы описывают разные сценарии.</string>
     <string name="report_compare_no_shared">В этих файлах нет однозначно совпадающих шагов.</string>
     <string name="report_compare_matched">Совпало шагов: %1$s</string>
     <string name="report_compare_partial">Сравнение неполное: часть шагов пропущена или не сопоставлена.</string>
     <string name="report_compare_same">У сопоставленных шагов результаты не различаются.</string>
+    <string name="report_compare_same_steps_different_status">Общие статусы в отчётах различаются. В сопоставленных шагах разницы не видно.</string>
     <string name="report_compare_first">Первое видимое расхождение</string>
     <string name="report_compare_outcomes">Основа: %1$s · Второй: %2$s</string>
 </resources>

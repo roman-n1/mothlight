@@ -118,16 +118,10 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
 
 @Composable
 private fun ImportedReportContent(report: ImportedReport, selection: Int, select: (Int) -> Unit, modifier: Modifier) {
-    val status = when (report.status) {
-        OperationStatus.Running -> Res.string.operation_timeline_running
-        OperationStatus.Succeeded -> Res.string.operation_timeline_succeeded
-        OperationStatus.Failed -> Res.string.operation_timeline_failed
-        OperationStatus.Cancelled -> Res.string.operation_timeline_cancelled
-    }
     LazyColumn(modifier.fillMaxWidth().testTag("report-viewer-details"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Text(stringResource(Res.string.report_viewer_summary, report.operationId.toString(),
-                stringResource(status), report.elapsedMillis.toString()), style = MaterialTheme.typography.titleSmall)
+                stringResource(reportStatus(report.status)), report.elapsedMillis.toString()), style = MaterialTheme.typography.titleSmall)
             if (report.label.isNotEmpty()) Text(report.label)
             if (report.omittedSteps > 0) Text(stringResource(Res.string.report_viewer_omitted_steps, report.omittedSteps.toString()))
         }
@@ -173,6 +167,13 @@ private fun importedEventText(event: ImportedReportEvent): String = when (event)
     })
 }
 
+private fun reportStatus(status: OperationStatus) = when (status) {
+    OperationStatus.Running -> Res.string.operation_timeline_running
+    OperationStatus.Succeeded -> Res.string.operation_timeline_succeeded
+    OperationStatus.Failed -> Res.string.operation_timeline_failed
+    OperationStatus.Cancelled -> Res.string.operation_timeline_cancelled
+}
+
 private fun reportOutcome(outcome: OperationStepOutcome) = when (outcome) {
     OperationStepOutcome.Started -> Res.string.operation_timeline_started
     OperationStepOutcome.Succeeded -> Res.string.operation_timeline_succeeded
@@ -195,6 +196,16 @@ private fun ReportComparisonContent(
                 Text(stringResource(Res.string.report_compare_back))
             }
             Text(stringResource(Res.string.report_compare_order), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(Res.string.report_compare_baseline_status, stringResource(reportStatus(baseline.status))),
+                Modifier.testTag("report-compare-baseline-status"),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                stringResource(Res.string.report_compare_second_status, stringResource(reportStatus(compared.status))),
+                Modifier.testTag("report-compare-second-status"),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         when (result) {
             is ImportedReportComparison.Unavailable -> item {
@@ -209,7 +220,11 @@ private fun ReportComparisonContent(
                 item {
                     Text(stringResource(Res.string.report_compare_matched, result.matched.toString()))
                     if (result.partial) Text(stringResource(Res.string.report_compare_partial))
-                    if (result.differences.isEmpty()) Text(stringResource(Res.string.report_compare_same))
+                    if (result.differences.isEmpty()) {
+                        val message = if (baseline.status == compared.status) Res.string.report_compare_same
+                        else Res.string.report_compare_same_steps_different_status
+                        Text(stringResource(message), Modifier.testTag("report-compare-equal-checkpoints"))
+                    }
                 }
                 items(result.differences.size) { index ->
                     val differing = result.differences[index]
