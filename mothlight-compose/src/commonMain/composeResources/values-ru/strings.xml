@@ -306,4 +306,7 @@
     <string name="websocket_close_not_observed">Результат закрытия Ktor не наблюдался</string>
     <string name="websocket_close_unavailable">Код закрытия Ktor недоступен</string>
     <string name="websocket_close_reported">Код закрытия по данным Ktor: %1$s</string>
+    <string name="incident_title">Отчёты об инцидентах</string>
+    <string name="incident_hint">Выберите операцию, чтобы увидеть связанные с ней метаданные HTTP, SQL и логов. Содержимое и подписи не включаются.</string>
+    <string name="incident_review">Просмотр отчёта об инциденте</string>
 </resources>

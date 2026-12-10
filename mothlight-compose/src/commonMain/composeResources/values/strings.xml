@@ -306,4 +306,7 @@
     <string name="websocket_close_not_observed">Ktor close result not observed</string>
     <string name="websocket_close_unavailable">Ktor close code unavailable</string>
     <string name="websocket_close_reported">Close code reported by Ktor: %1$s</string>
+    <string name="incident_title">Incident reports</string>
+    <string name="incident_hint">Choose an operation to review explicitly linked HTTP, SQL and log metadata. No payloads or labels are included.</string>
+    <string name="incident_review">Review incident report</string>
 </resources>
