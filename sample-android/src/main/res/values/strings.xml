@@ -1,4 +1,5 @@
 <resources>
     <string name="mock_request">Mock Retrofit request</string>
     <string name="add_row">Add database row</string>
+    <string name="toggle_demo_setting">Toggle demo setting</string>
 </resources>

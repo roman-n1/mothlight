@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import io.github.mothlight.*
 import io.github.mothlight.android.createMothlightView
+import io.github.mothlight.android.sharedPreferencesSource
 import io.github.mothlight.android.createFloatingMemoryOverlayView
 import io.github.mothlight.okhttp.MothlightInterceptor
 import okhttp3.*
@@ -59,7 +60,9 @@ class MainActivity : ComponentActivity() {
             .setQueryCoroutineContext(Dispatchers.IO).build()
         mothlight.startup.mark("room_configured", SystemClock.elapsedRealtime())
         val savedLogs = SavedLogs(AndroidSavedLogStorage(File(filesDir, "mothlight-logs.json")))
+        val demoSettings = getSharedPreferences("mothlight-demo-settings", MODE_PRIVATE)
         val tools = mothlightTools(mothlight) {
+            tool(localSettingsTool(sharedPreferencesSource(demoSettings, visibleValues = setOf("compact_mode"))))
             tool(databaseTool(RoomDatabaseSource(database)))
             tool(savedLogsTool(mothlight, savedLogs, System::currentTimeMillis, { _, json -> shareSavedLogs(json) }))
         }
@@ -69,6 +72,12 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { request() }
         }
         layout.addView(requestButton)
+        layout.addView(Button(this).apply {
+            setText(R.string.toggle_demo_setting)
+            setOnClickListener {
+                demoSettings.edit().putBoolean("compact_mode", !demoSettings.getBoolean("compact_mode", false)).apply()
+            }
+        })
         layout.addView(Button(this).apply {
             setText(R.string.add_row)
             setOnClickListener {

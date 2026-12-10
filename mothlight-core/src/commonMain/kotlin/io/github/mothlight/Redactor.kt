@@ -67,7 +67,7 @@ class Redactor(
         is JsonArray -> JsonArray(element.map(::scrub))
         else -> element
     }
-    private fun sensitive(key: String): Boolean {
+    internal fun sensitive(key: String): Boolean {
         val normalized = key.lowercase().filter(Char::isLetterOrDigit)
         return listOf("token", "password", "secret", "auth", "login", "username", "cookie", "apikey", "credential")
             .any(normalized::contains) || additionalSensitiveKeys.any { it.equals(key, ignoreCase = true) }

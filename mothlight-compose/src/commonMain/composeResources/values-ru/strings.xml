@@ -331,4 +331,19 @@
     <string name="report_viewer_log">Уровень лога: %1$s</string>
     <string name="report_viewer_log_kind">лог</string>
     <string name="report_viewer_event_unavailable">%1$s: подробностей в отчёте нет</string>
+    <string name="local_settings_title">Локальные настройки</string>
+    <string name="local_settings_find">Найти настройку по ключу</string>
+    <string name="local_settings_refresh">Обновить</string>
+    <string name="local_settings_unavailable">Не удалось прочитать это хранилище настроек.</string>
+    <string name="local_settings_omitted">Не показано записей: %1$s</string>
+    <string name="local_settings_empty">В этом хранилище нет сохранённых настроек.</string>
+    <string name="local_settings_no_matches">Среди показанных ключей совпадений нет.</string>
+    <string name="local_settings_bool">Логическое</string>
+    <string name="local_settings_integer">Целое число</string>
+    <string name="local_settings_decimal">Дробное число</string>
+    <string name="local_settings_text">Текст</string>
+    <string name="local_settings_collection">Коллекция</string>
+    <string name="local_settings_other">Другое</string>
+    <string name="local_settings_hidden">Значение скрыто</string>
+    <string name="local_settings_row_value">%1$s · %2$s</string>
 </resources>
