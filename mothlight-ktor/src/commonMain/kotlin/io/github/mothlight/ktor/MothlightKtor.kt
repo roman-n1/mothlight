@@ -27,7 +27,10 @@ import io.ktor.util.date.getTimeMillis
  * Streaming request bodies are never read. Response bodies are opt-in JSON only.
  * Use only in development clients. Own one inspector per application/session.
  */
-fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
+fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) =
+    installMothlight(inspector, ::getTimeMillis)
+
+internal fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector, nowMillis: () -> Long) {
     install(createClientPlugin("Mothlight") {
         on(Send) { request ->
             if (!inspector.enabled.value) return@on proceed(request)
@@ -36,7 +39,7 @@ fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
                 url = request.url.buildString(),
                 headers = request.headers.entries().associate { (name, values) -> name to values.joinToString(", ") },
                 body = if (inspector.redactor.captureJsonBodies) extractBody(request) else CapturedBody.NotCaptured,
-                now = getTimeMillis(),
+                now = nowMillis(),
             )
             request.attributes.put(TransactionIdKey, id)
             request.attributes.getOrNull(IncidentLinkKey)?.let {
@@ -46,11 +49,11 @@ fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
                 val call = proceed(request)
                 inspector.recordSuccess(id, call.response.status.value,
                     call.response.headers.entries().associate { (name, values) -> name to values.joinToString(", ") },
-                    CapturedBody.NotCaptured, getTimeMillis())
+                    CapturedBody.NotCaptured, nowMillis())
                 call
             } catch (cause: Throwable) {
                 // Stable category: no credential-bearing message or reflective class name.
-                inspector.recordFailure(id, "TransportError", getTimeMillis())
+                inspector.recordFailure(id, "TransportError", nowMillis())
                 throw cause
             }
         }
@@ -66,9 +69,8 @@ fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
             onResponse { response ->
                 val id = response.call.request.attributes.getOrNull(TransactionIdKey) ?: return@onResponse
                 val body = captureResponseBody(response, inspector.redactor.bodyLimit)
-                inspector.recordSuccess(id, response.status.value,
-                    response.headers.entries().associate { (name, values) -> name to values.joinToString(", ") },
-                    body, getTimeMillis())
+                // Send owns the response facts; preview consumption can finish much later.
+                inspector.recordResponsePreview(id, body)
             }
         }
     }

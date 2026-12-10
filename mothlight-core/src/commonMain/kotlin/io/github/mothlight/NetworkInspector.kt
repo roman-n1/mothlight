@@ -69,6 +69,22 @@ class NetworkInspector(
         }
     }
 
+    /**
+     * Attach a preview to the retained request without changing its response status, headers
+     * or duration. The preview may arrive before [recordSuccess], but cannot complete the request.
+     * Disabled capture and requests that have already failed, been cleared or evicted are ignored.
+     */
+    fun recordResponsePreview(id: String, body: CapturedBody) {
+        if (!enabled.value) return
+        val preview = redactor.body(body)
+        if (preview == CapturedBody.NotCaptured) return
+        _transactions.update { current ->
+            current.map { tx ->
+                if (tx.id != id || tx.status is Status.Failed) tx else tx.copy(responseBody = preview)
+            }
+        }
+    }
+
     /** The host must pass a scrubbed error label, not an exception message containing secrets. */
     fun recordFailure(id: String, error: String, now: Long) {
         if (!enabled.value) return

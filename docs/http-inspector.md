@@ -9,6 +9,10 @@ Search matches method, recorded URL, status code and transport-error category.
 Quick filters distinguish HTTP errors (codes 400 and above), transport failures,
 in-progress calls and slow completed/failed calls (at least 1000 ms). The slow
 threshold is shown on the filter. In-progress calls have no measured duration.
+
+For Ktor, the response duration is recorded when the observed send returns.
+An opt-in JSON preview can arrive later without changing that recorded value.
+It is not time-to-first-byte or the time to finish reading the response body.
 Clear HTTP clears network history only; Clear built-in captures is in the panel options menu,
 alongside the memory-overlay toggle. Recording remains an independent switch.
 

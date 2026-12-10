@@ -77,13 +77,73 @@ class MothlightKtorTest {
         } finally { client.close() }
     }
 
+    @Test fun lateJsonPreviewChangesNeitherResponseDurationNorIncidentReport() = runTest {
+        val mothlight = Mothlight(redactor = Redactor(captureJsonBodies = true)).apply { setEnabled(true) }
+        val inspector = mothlight.network
+        val timeline = OperationTimeline()
+        val operation = timeline.begin("Stream a fixture")
+        val incidents = IncidentRecorder(timeline, mothlight)
+        val channel = ByteChannel(autoFlush = true)
+        val releaseBody = CompletableDeferred<Unit>()
+        val responseReceived = CompletableDeferred<Unit>()
+        val body = """{"access_token":"private","value":42}"""
+        var now = 100L
+        val engine = MockEngine(MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler {
+                now = 112L
+                respond(channel, HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+            }
+        })
+        val client = HttpClient(engine) { installMothlight(inspector) { now } }
+        val producer = launch {
+            releaseBody.await()
+            channel.writeStringUtf8(body)
+            channel.close()
+        }
+        val call = async {
+            client.prepareGet("https://example.test/stream") {
+                linkMothlightIncident(incidents, operation)
+            }.execute { response ->
+                responseReceived.complete(Unit)
+                response.bodyAsText()
+            }
+        }
+        try {
+            responseReceived.await()
+            val before = inspector.transactions.value.single()
+            assertEquals(Status.Completed(200, 12), before.status)
+            assertEquals(CapturedBody.NotCaptured, before.responseBody)
+            operation.succeed()
+            val report = assertIs<IncidentPreview.Ready>(incidents.preview(operation.id)).json
+            assertContains(report, "\"durationMillis\": 12")
+
+            now = 1_600L
+            releaseBody.complete(Unit)
+            assertEquals(body, call.await())
+            advanceUntilIdle()
+            val after = inspector.transactions.value.single()
+            assertEquals(CapturedBody.Text("""{"access_token":"***","value":42}"""), after.responseBody)
+            assertEquals(before.copy(responseBody = after.responseBody), after)
+            assertEquals(report, assertIs<IncidentPreview.Ready>(incidents.preview(operation.id)).json)
+        } finally {
+            releaseBody.complete(Unit)
+            call.cancelAndJoin()
+            producer.cancelAndJoin()
+            client.close()
+            engine.close()
+        }
+    }
+
     @Test fun oversizedStreamCaptureFinishesBeforeTheStreamEnds() = runTest {
         val inspector = NetworkInspector(redactor = Redactor(captureJsonBodies = true, bodyLimit = 32)).apply { setEnabled(true) }
         val channel = ByteChannel(autoFlush = true)
+        val releasePrefix = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         val received = CompletableDeferred<Unit>()
         val prefix = "{\"data\":\"" + "a".repeat(24) // Exactly bodyLimit + 1 bytes, with no following bytes yet.
         val producer = launch {
+            releasePrefix.await()
             channel.writeStringUtf8(prefix)
             release.await()
             channel.writeStringUtf8("\"}")
@@ -93,7 +153,8 @@ class MothlightKtorTest {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler { respond(channel, HttpStatusCode.OK, headersOf("Content-Type", "application/json")) }
         })
-        val client = HttpClient(engine) { installMothlight(inspector) }
+        var now = 100L
+        val client = HttpClient(engine) { installMothlight(inspector) { now } }
         val request = async {
             client.prepareGet("https://example.test").execute { response ->
                 received.complete(Unit)
@@ -103,15 +164,22 @@ class MothlightKtorTest {
         }
         try {
             received.await()
+            val recorded = assertIs<Status.Completed>(inspector.transactions.value.single().status)
+            now += 1_500
+            releasePrefix.complete(Unit)
             advanceUntilIdle()
-            assertEquals(CapturedBody.TooLarge, inspector.transactions.value.single().responseBody)
+            val preview = inspector.transactions.value.single()
+            assertEquals(CapturedBody.TooLarge, preview.responseBody)
+            assertEquals(recorded, preview.status)
             release.complete(Unit)
             assertEquals(prefix + "\"}", request.await())
         } finally {
+            releasePrefix.complete(Unit)
             release.complete(Unit)
             producer.join()
             request.cancelAndJoin()
             client.close()
+            engine.close()
         }
     }
 
