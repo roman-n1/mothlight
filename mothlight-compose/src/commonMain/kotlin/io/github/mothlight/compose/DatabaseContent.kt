@@ -23,6 +23,7 @@ import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 
@@ -135,29 +136,37 @@ private fun DatabasePageContent(
     source: DatabaseSource, browser: DatabaseBrowser, table: String, offset: Int,
     onOffset: (Int) -> Unit, modifier: Modifier,
 ) {
+    var refresh by remember { mutableStateOf(0L) }
     val state by produceState<PageState>(PageState.Loading, browser, table, offset) {
         var schema: DatabaseSchema = DatabaseSchema.Unsupported
-        browser.page(table, offset = offset)
-            .catch { value = PageState.Failed }
-            .collect { page ->
-                val previous = value
-                if (previous !is PageState.Ready) {
-                    schema = try {
-                        source.schema(table)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        DatabaseSchema.Unsupported
+        // Restart the cold visible-page flow, whose first emission reads the current state.
+        // collectLatest cancels the previous observer before installing its replacement.
+        snapshotFlow { refresh }.collectLatest {
+            browser.page(table, offset = offset)
+                .catch { value = PageState.Failed }
+                .collect { page ->
+                    val previous = value
+                    if (previous !is PageState.Ready) {
+                        schema = try {
+                            source.schema(table)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            DatabaseSchema.Unsupported
+                        }
                     }
+                    val compared = databaseDelta(if (previous is PageState.Ready) previous.page else page, page, schema)
+                    val delta = if (previous is PageState.Ready && compared.keyColumns.isNotEmpty() &&
+                        compared.changes.isEmpty() && previous.delta.keyColumns == compared.keyColumns
+                    ) previous.delta else compared
+                    value = PageState.Ready(page, delta)
                 }
-                val compared = databaseDelta(if (previous is PageState.Ready) previous.page else page, page, schema)
-                val delta = if (previous is PageState.Ready && compared.keyColumns.isNotEmpty() &&
-                    compared.changes.isEmpty() && previous.delta.keyColumns == compared.keyColumns
-                ) previous.delta else compared
-                value = PageState.Ready(page, delta)
-            }
+        }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { refresh++ }, modifier = Modifier.testTag("database-refresh-page")) {
+            Text(stringResource(Res.string.database_refresh_page))
+        }
         when (val current = state) {
             PageState.Loading -> Text(stringResource(Res.string.loading))
             PageState.Failed -> Text(stringResource(Res.string.database_error))
@@ -179,13 +188,14 @@ private fun ColumnScope.DatabasePageView(current: PageState.Ready, onOffset: (In
         TextButton(onClick = { onOffset(previousOffset(page)) }, enabled = hasPreviousPage(page)) {
             Text(stringResource(Res.string.previous))
         }
-        TextButton(onClick = { onOffset(nextOffset(page)) }, enabled = hasNextPage(page)) {
+        TextButton(onClick = { onOffset(nextOffset(page)) }, enabled = hasNextPage(page),
+            modifier = Modifier.testTag("database-next-page")) {
             Text(stringResource(Res.string.next))
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(if (delta.keyColumns.isEmpty()) Res.string.database_untracked else Res.string.database_live),
+        Text(stringResource(if (delta.keyColumns.isEmpty()) Res.string.database_row_matching_unavailable else Res.string.database_row_matching_by_key),
             Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         FilterChip(selected = showChanges, onClick = { showChanges = !showChanges },
