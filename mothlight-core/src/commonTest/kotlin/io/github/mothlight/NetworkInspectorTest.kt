@@ -44,6 +44,39 @@ class NetworkInspectorTest {
         assertNotEquals(first, third)
         assertNotEquals(second, third)
     }
+    @Test fun previewBeforeCompletionIsRedactedAndPreservedByTheResponse() {
+        val inspector = NetworkInspector(redactor = Redactor(captureJsonBodies = true)).apply { setEnabled(true) }
+        val id = inspector.recordStart("GET", "/early", emptyMap(), CapturedBody.NotCaptured, 10)
+        val expectedBody = CapturedBody.Text("""{"password":"***","value":42}""")
+        inspector.recordResponsePreview(id, CapturedBody.Text("""{"password":"private","value":42}"""))
+        val early = inspector.transactions.value.single()
+        assertEquals(Status.InProgress, early.status)
+        assertTrue(early.responseHeaders.isEmpty())
+        assertEquals(expectedBody, early.responseBody)
+
+        inspector.recordSuccess(id, 202, mapOf("Set-Cookie" to "private"), CapturedBody.NotCaptured, 35)
+        inspector.recordResponsePreview(id, CapturedBody.NotCaptured)
+        val complete = inspector.transactions.value.single()
+        assertEquals(Status.Completed(202, 25), complete.status)
+        assertEquals(mapOf("Set-Cookie" to "***"), complete.responseHeaders)
+        assertEquals(expectedBody, complete.responseBody)
+    }
+
+    @Test fun previewCannotReviveFailedEvictedOrClearedRequests() {
+        val inspector = NetworkInspector(capacity = 1, redactor = Redactor(captureJsonBodies = true)).apply { setEnabled(true) }
+        val first = inspector.recordStart("GET", "/first", emptyMap(), CapturedBody.NotCaptured, 0)
+        val second = inspector.recordStart("GET", "/second", emptyMap(), CapturedBody.NotCaptured, 1)
+        inspector.recordFailure(second, "TransportError", 5)
+        val before = inspector.transactions.value
+        inspector.recordResponsePreview(first, CapturedBody.TooLarge)
+        inspector.recordResponsePreview(second, CapturedBody.TooLarge)
+        assertEquals(before, inspector.transactions.value)
+
+        inspector.clear()
+        inspector.recordResponsePreview(second, CapturedBody.TooLarge)
+        assertTrue(inspector.transactions.value.isEmpty())
+    }
+
     @Test fun twoSessionsHaveIndependentGatesAndBuffers() {
         val first = Mothlight()
         val second = Mothlight()
