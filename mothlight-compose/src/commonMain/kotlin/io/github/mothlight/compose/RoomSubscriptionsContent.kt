@@ -27,7 +27,8 @@ fun roomSubscriptionsTool(mothlight: Mothlight, id: String = "room-subscriptions
 
 @Composable
 private fun RoomSubscriptionsContent(mothlight: Mothlight, modifier: Modifier) {
-    val snapshot by mothlight.roomSubscriptions.snapshot.collectAsState()
+    val diagnostics by mothlight.roomSubscriptions.diagnostics.collectAsState()
+    val snapshot = diagnostics.snapshot
     Column(modifier.testTag("room-subscriptions"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.room_subscriptions_hint), style = MaterialTheme.typography.bodySmall)
         if (!snapshot.recording) {
@@ -57,6 +58,21 @@ private fun RoomSubscriptionsContent(mothlight: Mothlight, modifier: Modifier) {
                             Modifier.testTag("room-subscription-emissions:${record.id}"),
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (record.id in diagnostics.burstIds) {
+                            Text(
+                                stringResource(Res.string.room_subscription_burst),
+                                Modifier.testTag("room-subscription-burst:${record.id}"),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                        val activeWithLabel = diagnostics.sharedActiveLabels[record.label] ?: 0
+                        if (record.status == RoomSubscriptionStatus.Active && activeWithLabel > 1) {
+                            Text(
+                                stringResource(Res.string.room_subscription_shared_label, activeWithLabel.toString()),
+                                Modifier.testTag("room-subscription-shared-label:${record.id}"),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                     HorizontalDivider()
                 }

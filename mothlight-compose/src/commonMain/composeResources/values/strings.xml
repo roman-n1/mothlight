@@ -249,6 +249,8 @@
     <string name="room_subscriptions_recording_paused">Recording is off. Only new subscriptions started after recording resumes will appear.</string>
     <string name="room_subscription_identity">#%1$s · %2$s</string>
     <string name="room_subscription_emissions">Values observed: %1$s</string>
+    <string name="room_subscription_burst">Burst observed: 5 values within 1 second</string>
+    <string name="room_subscription_shared_label">Active with this label: %1$s</string>
     <string name="room_subscription_flow">Flow</string>
     <string name="room_subscription_rx_observable">RxJava Observable</string>
     <string name="room_subscription_rx_flowable">RxJava Flowable</string>
