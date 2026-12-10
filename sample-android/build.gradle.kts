@@ -8,6 +8,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildTypes {
@@ -25,4 +26,6 @@ dependencies {
     implementation(project(":mothlight-okhttp"))
     implementation("androidx.activity:activity:1.13.0")
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
 }

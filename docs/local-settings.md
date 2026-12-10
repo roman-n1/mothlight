@@ -15,11 +15,18 @@ val source = sharedPreferencesSource(
 val tools = mothlightTools(mothlight) { tool(localSettingsTool(source)) }
 ```
 
-The sample Android app has **Toggle demo setting**. Before pressing it the
-key is absent, even though its application default is false. Press the
-button and refresh the Local settings tab to see the stored value. The
-inspector reads Android's current SharedPreferences snapshot, not the XML on
-disk; an `apply()` update can be visible before it is durable.
+In the Android sample, **Cycle demo setting** changes only its own
+`compact_mode` key: **unset → stored false → stored true → unset**. After
+each press, choose **Refresh** in **Local settings** to see the current
+snapshot. This works from a previously used profile too; no need to clear app
+data. The app reads `false` both when the key is absent and when `false` was
+explicitly stored. The inspector shows no row in the first case and a Boolean
+`false` row in the second.
+
+The demo button belongs to the host app. The inspector never writes settings;
+it reads Android's current SharedPreferences snapshot, not the XML on disk.
+An `apply()` update can be visible before it is durable. The Android emulator
+test exercises the adapter against a real, separate preference store.
 
 ## Kotlin Multiplatform
 
