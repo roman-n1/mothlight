@@ -80,3 +80,32 @@ reported metadata, not trusted evidence or code to execute. The importer
 keeps only known fields, rejects unsupported versions, malformed or oversized
 files, and shows labels only if present in the export. It does not import the
 saved-log archive format or replay operations.
+
+## Compare two reports without the live app
+
+Use `comparableOperationTimelineTool(timeline, workflowFor = ..., onShare = ...)`
+to enable opt-in comparison exports for host-classified operations. In the
+operation's review dialog, choose **Include workflow and checkpoint IDs for
+comparison** and review the exact JSON. By default this option is off; ordinary
+operation and incident reports still omit identifiers and open normally.
+
+`workflowFor` must return `ReportWorkflow.Key("reader.catalog.refresh")` only
+for equivalent runs of that workflow and `ReportWorkflow.Unspecified` for
+others. Use static, non-sensitive IDs such as `reader.catalog.decode` for
+checkpoints; never use route arguments, account names or run-time values.
+The comparable format `mothlight.operation-comparison/1` omits all labels,
+even if ordinary label sharing was previously selected in the dialog.
+A custom host can call `snapshot.exportComparableReport(workflow)` and
+show the same preview/confirmation itself.
+
+In **Open report**, choose the baseline file first, then **Compare with
+another file**. Only unique checkpoint keys from the same workflow are
+matched; differences follow the first report's saved order. If nothing can
+be matched or history is incomplete, the viewer says so. A missing step
+does not prove it never ran. Older files and current incident files are
+viewable but not comparable because they do not have these identifiers.
+Nothing is uploaded, replayed or added to live history.
+
+Try it with the synthetic [successful catalog report](examples/catalog-success.json)
+and [failed catalog report](examples/catalog-failure.json). The HTTP checkpoint
+is identical; the first changed outcome is at `reader.catalog.decode`.
