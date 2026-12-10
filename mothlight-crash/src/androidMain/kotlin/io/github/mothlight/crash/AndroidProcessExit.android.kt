@@ -48,7 +48,8 @@ suspend fun consumePreviousAndroidProcessExit(context: Context): AndroidProcessE
 @android.annotation.TargetApi(30)
 private fun readExitHistory(context: Context): AndroidProcessExitOutcome {
     val app = context.applicationContext ?: context
-    val manager = app.getSystemService(ActivityManager::class.java) ?: return AndroidProcessExitOutcome.Unavailable
+    val manager = app.getSystemService(Context.ACTIVITY_SERVICE)
+    if (manager !is ActivityManager) return AndroidProcessExitOutcome.Unavailable
     val name = Application.getProcessName().orEmpty()
     if (name.isBlank()) return AndroidProcessExitOutcome.Unavailable
     val uid = Process.myUid()
