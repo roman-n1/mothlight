@@ -290,4 +290,17 @@
     <string name="operation_compare_first">Первое видимое расхождение в порядке успешного запуска</string>
     <string name="operation_compare_baseline_step">Успешный запуск: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Сбойный запуск: %1$s · %2$s</string>
+    <string name="websocket_frames_tab">Кадры</string>
+    <string name="websocket_sessions_tab">Сеансы (%1$s)</string>
+    <string name="websocket_no_sessions">Нет записанных сеансов. Запись сеансов подключается отдельно.</string>
+    <string name="websocket_session_heading">№%1$s · %2$s</string>
+    <string name="websocket_session_interrupted">Запись прервана</string>
+    <string name="websocket_handler_entered">Обработчик запущен, завершение не наблюдалось</string>
+    <string name="websocket_handler_end_unknown">Завершение обработчика неизвестно</string>
+    <string name="websocket_handler_returned">Обработчик завершился</string>
+    <string name="websocket_handler_cancelled">Обработчик отменён</string>
+    <string name="websocket_handler_failed">Ошибка обработчика</string>
+    <string name="websocket_close_not_observed">Результат закрытия Ktor не наблюдался</string>
+    <string name="websocket_close_unavailable">Код закрытия Ktor недоступен</string>
+    <string name="websocket_close_reported">Код закрытия по данным Ktor: %1$s</string>
 </resources>

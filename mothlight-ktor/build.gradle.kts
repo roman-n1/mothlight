@@ -29,5 +29,10 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
             implementation("io.ktor:ktor-client-mock:3.6.1")
         }
+        jvmTest.dependencies {
+            implementation("io.ktor:ktor-client-cio:3.6.1")
+            implementation("io.ktor:ktor-server-cio:3.6.1")
+            implementation("io.ktor:ktor-server-websockets:3.6.1")
+        }
     }
 }

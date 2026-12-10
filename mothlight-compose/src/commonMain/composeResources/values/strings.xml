@@ -290,4 +290,17 @@
     <string name="operation_compare_first">First visible difference in the successful run’s order</string>
     <string name="operation_compare_baseline_step">Successful run: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Failed run: %1$s · %2$s</string>
+    <string name="websocket_frames_tab">Frames</string>
+    <string name="websocket_sessions_tab">Sessions (%1$s)</string>
+    <string name="websocket_no_sessions">No recorded sessions. Session recording is opt-in.</string>
+    <string name="websocket_session_heading">#%1$s · %2$s</string>
+    <string name="websocket_session_interrupted">Recording interrupted</string>
+    <string name="websocket_handler_entered">Handler entered; end not observed</string>
+    <string name="websocket_handler_end_unknown">Handler end unknown</string>
+    <string name="websocket_handler_returned">Handler returned</string>
+    <string name="websocket_handler_cancelled">Handler cancelled</string>
+    <string name="websocket_handler_failed">Handler failed</string>
+    <string name="websocket_close_not_observed">Ktor close result not observed</string>
+    <string name="websocket_close_unavailable">Ktor close code unavailable</string>
+    <string name="websocket_close_reported">Close code reported by Ktor: %1$s</string>
 </resources>
