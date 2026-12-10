@@ -61,3 +61,22 @@ exact bytes (UTF-8 JSON text) to the host's share callback; cancel sends nothing
 Clearing or evicting the operation closes its preview and prevents sharing.
 Separate feeds are read independently, so the preview is not a transactional
 snapshot of the entire application. Mothlight does not persist or upload it.
+
+## Open a report from another device
+
+Leaf Desktop: open the debug panel, choose **Open report**, then **Open report
+file**. Both `mothlight.operation/1` and `mothlight.incident/1` JSON are
+accepted. Step forward/back through the retained steps; an incident also
+shows its linked event metadata and omitted counts. This opens a read-only
+session, not a restored app state. The file is not uploaded or added to live
+logs, SQL, or Operations. Closing the tool discards the view.
+
+For another Compose host, register `reportViewerTool(openFile = { /* host file
+picker */ })` with `mothlightTools(...)`. The host returns
+`ReportFileSelection.Cancelled` or `ReportFileSelection.Bytes(bytes)`; cap
+reading at `MothlightReportImportLimit + 1` bytes to detect oversized files.
+For a custom UI, use `importMothlightReport(bytes)` from core. Treat a result as
+reported metadata, not trusted evidence or code to execute. The importer
+keeps only known fields, rejects unsupported versions, malformed or oversized
+files, and shows labels only if present in the export. It does not import the
+saved-log archive format or replay operations.
