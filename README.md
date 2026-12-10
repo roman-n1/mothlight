@@ -1,7 +1,7 @@
 # Mothlight
 
 <p align="center">
-  <img src="assets/brand/mothlight.png" width="400" alt="Mothlight — Bring bugs to light. Five moths gathering around a glowing lantern.">
+  <img src="assets/brand/mothlight.png" width="220" alt="Mothlight — Bring bugs to light. Five moths gathering around a glowing lantern.">
 </p>
 
 [![Verify](https://github.com/roman-n1/mothlight/actions/workflows/verify.yml/badge.svg)](https://github.com/roman-n1/mothlight/actions/workflows/verify.yml)
@@ -14,14 +14,30 @@ Inspect network traffic, browse live database rows, read logs and
 watch memory — inside the app you're debugging.
 
 A request failed. A row changed, but the screen didn't. Startup took longer than expected. Mothlight brings the evidence into view so you can follow what happened.
-The lantern is your debug panel; the moths are the bugs coming into the light.
 
-[Try the demo](#try-it) · [Add to your app](#use-from-source) ·
-[Android + Retrofit](docs/android.md) · [Build a tool](#extend-it)
+[See it in action](#see-it-in-action) · [Try the demo](#try-it) · [Add to your app](#use-from-source) ·
+[Module quick starts](#whats-inside)
 
 > **Early alpha · available from source.** No Maven Central release yet.
 > Mothlight extracts reusable debugging tools from a working application;
 > authentication, messaging, calls and product-specific tools stay with the host.
+
+## See it in action
+
+<p align="center">
+  <img src="assets/readme/operation-comparison.png" width="920" alt="Mothlight Operations comparing a successful catalog refresh with a failed run and highlighting the first differing validation step.">
+</p>
+
+**Find where a run diverged.** Compare two recorded refreshes to see the first
+checkpoint with a different outcome. [Operation timeline](docs/operation-timeline.md)
+
+| Inspect a failed response | Follow a row change |
+| --- | --- |
+| [![HTTP inspector showing a synthetic 503 response](assets/readme/http-failure.png)](assets/readme/http-failure.png) | [![Database inspector highlighting a changed value on the current page](assets/readme/database-row-change.png)](assets/readme/database-row-change.png) |
+| Inspect the status and the captured, redacted response. | See what actually changed in a SQLite table. |
+
+Screenshots use synthetic data rendered by the actual Desktop panel. Open an
+image for a full-size view.
 
 ## Null-free by design
 
@@ -53,7 +69,7 @@ samples and generated code are outside the rule. See the
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
 | **Where did this action stop?** | Follow an [explicit operation timeline](docs/operation-timeline.md) across the steps the host marks. |
 | **What can I share about this failure?** | Preview a [metadata-only incident report](docs/incident-reports.md) with one operation and its explicitly linked HTTP, SQL and log events. |
-| **Where is memory going?** | Keep platform memory readings visible over the app and inspect objects that outlive their expected lifetime. |
+| **Where is memory going?** | Keep platform memory readings visible over the app. The panel labels the metric it can read; it is not a heap or leak analyzer. |
 | **What does my app need to explain?** | Add your own tools and localized tabs through the panel's plugin API. |
 
 ### Your app, your light switch
@@ -71,7 +87,7 @@ samples and generated code are outside the rule. See the
 ## Try it
 
 Requires JDK 21 for the build and Android SDK 37. JVM artifacts target Java 17.
-The source build uses Kotlin 2.4.10, Compose Multiplatform 1.11.1 and AGP 9.3.0.
+The source build uses Kotlin 2.4.21, Compose Multiplatform 1.12.2 and AGP 9.5.0.
 Android minimum SDK: 23.
 
 ```shell
@@ -299,18 +315,21 @@ redacted data; it is not an authenticated replay facility.
 
 ## What's inside
 
+Each library module links to a quick start with a minimal setup and its platform limits.
+
 | Module | Purpose | Needs Compose in your app? |
 | --- | --- | --- |
-| `mothlight-core` | Instance-owned recording, bounded logs, startup milestones, SQL/HTTP models and redaction | No |
-| `mothlight-memory` | Platform memory readings and cancellable observation | No |
-| `mothlight-compose` | Material 3 panel and custom tool API | Yes |
-| `mothlight-ktor` | Passive Ktor client integration | No |
-| `mothlight-okhttp` | OkHttp interceptor, also works with Retrofit | No |
-| `mothlight-sqlite` | SQLiteDriver tracing and read-only table source | No |
-| `mothlight-room` | Room 2 live database adapter (Android/JVM/iOS) | No |
-| `mothlight-room3` | Room 3 live database adapter (Android/JVM/iOS) | No |
-| `mothlight-rxjava2` / `mothlight-rxjava3` | Optional Room Observable and Flowable adapters (Android/JVM) | No |
-| `mothlight-android` | View factory for Activities and Fragments | No Compose source/compiler required |
+| [mothlight-core](mothlight-core/README.md) | Instance-owned recording, bounded logs, startup milestones, SQL/HTTP models and redaction | No |
+| [mothlight-memory](mothlight-memory/README.md) | Platform memory readings and cancellable observation | No |
+| [mothlight-compose](mothlight-compose/README.md) | Material 3 panel and custom tool API | Yes |
+| [mothlight-ktor](mothlight-ktor/README.md) | Passive Ktor client integration | No |
+| [mothlight-okhttp](mothlight-okhttp/README.md) | OkHttp interceptor, also works with Retrofit | No |
+| [mothlight-sqlite](mothlight-sqlite/README.md) | SQLiteDriver tracing and read-only table source | No |
+| [mothlight-room](mothlight-room/README.md) | Room 2 live database adapter (Android/JVM/iOS) | No |
+| [mothlight-room3](mothlight-room3/README.md) | Room 3 live database adapter (Android/JVM/iOS) | No |
+| [mothlight-rxjava2](mothlight-rxjava2/README.md) / [mothlight-rxjava3](mothlight-rxjava3/README.md) | Optional Room Observable and Flowable adapters (Android/JVM) | No |
+| [mothlight-android](mothlight-android/README.md) | View factory for Activities and Fragments | No Compose source/compiler required |
+| [mothlight-crash](mothlight-crash/README.md) | Optional crash-report UI and Desktop sample supervisor; no UI after the same process dies | Yes |
 | `sample-desktop` | Reading app with live DEV HTTPS, persistent Room subscriptions/bookmarks and a resizable debug dock | Demo |
 | `sample-android` | Native Android Views + Retrofit demo, synthetic responses | No |
 
