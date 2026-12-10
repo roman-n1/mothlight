@@ -15,6 +15,9 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.AbstractLongTimeSource
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 
 @OptIn(ExperimentalTestApi::class)
 class OperationTimelineUiTest {
@@ -87,6 +90,43 @@ class OperationTimelineUiTest {
             runOnIdle { timeline.clear() }
             onNodeWithTag("operation-comparison").assertDoesNotExist()
             onNodeWithTag("operation-list").assertIsDisplayed()
+        }
+
+    @Test fun visibleRunningOperationCrossesBudgetWithoutAnyNewMilestone() =
+        runDesktopComposeUiTest(width = 420, height = 720) {
+            mainClock.autoAdvance = false
+            val clock = object : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+                override fun read(): Long = mainClock.currentTime
+            }
+            val timeline = OperationTimeline(timeSource = clock)
+            val operation = timeline.begin("Budgeted refresh", expectedDuration = 1.seconds)
+            val untimed = timeline.begin("No expected duration")
+            val tools = MothlightTools(listOf(operationTimelineTool(timeline)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("operation-budget-expected").assertIsDisplayed()
+            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
+            mainClock.advanceTimeBy(1_100)
+            onNodeWithTag("operation-budget-overdue").assertIsDisplayed()
+            onNodeWithTag("operation-budget-expected").assertDoesNotExist()
+            assertTrue(timeline.operations.value.all { it.steps.isEmpty() })
+            onNodeWithTag("operation-row:${operation.id.value}").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("operation-details:${operation.id.value}").assertIsDisplayed()
+            onNodeWithTag("operation-budget-overdue").assertIsDisplayed()
+            runOnIdle { operation.succeed() }
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
+
+            onNodeWithTag("operation-back").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("operation-row:${untimed.id.value}").performClick()
+            mainClock.advanceTimeByFrame()
+            onNodeWithTag("operation-details:${untimed.id.value}").assertIsDisplayed()
+            onNodeWithTag("operation-budget-expected").assertDoesNotExist()
+            onNodeWithTag("operation-budget-overdue").assertDoesNotExist()
         }
 
     @Test fun panelControlsLeaveOperationsAloneButLocalClearDiscardsRunningHistory() {

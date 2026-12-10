@@ -269,6 +269,8 @@
     <string name="operation_timeline_empty">Нет записанных операций.</string>
     <string name="operation_timeline_summary">№%1$s · %2$s</string>
     <string name="operation_timeline_unnamed">Без названия</string>
+    <string name="operation_budget_expected">Ожидаемая длительность: %1$s</string>
+    <string name="operation_budget_overdue">Всё ещё выполняется спустя %1$s</string>
     <string name="operation_timeline_latest">Последний этап: +%1$s мс</string>
     <string name="operation_timeline_elapsed">Длительность: %1$s мс</string>
     <string name="operation_timeline_more">Пропущено ранних этапов: %1$s</string>
