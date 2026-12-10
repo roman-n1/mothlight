@@ -24,6 +24,8 @@ data class ImportedReport(
     val incident: Boolean,
     val omittedLinks: Long,
     val events: List<ImportedReportEvent>,
+    val workflow: ReportWorkflow = ReportWorkflow.Unspecified,
+    val checkpoints: List<ImportedCheckpoint> = emptyList(),
 )
 
 data class ImportedReportStep(val sequence: Long, val outcome: OperationStepOutcome, val elapsedMillis: Long, val label: String)
@@ -48,6 +50,7 @@ fun importMothlightReport(bytes: ByteArray): ReportImport {
         val root = Json.parseToJsonElement(raw).jsonObject
         when (root.string("format")) {
             "mothlight.operation/1" -> ReportImport.Opened(root.operation(false, 0, emptyList()))
+            "mothlight.operation-comparison/1" -> ReportImport.Opened(root.comparableOperation())
             "mothlight.incident/1" -> {
                 val embedded = root.field("operation").jsonObject
                 require(embedded.string("format") == "mothlight.operation/1")
@@ -64,6 +67,23 @@ fun importMothlightReport(bytes: ByteArray): ReportImport {
     } catch (_: CharacterCodingException) {
         ReportImport.Rejected(ReportImportError.Invalid)
     }
+}
+
+private fun JsonObject.comparableOperation(): ImportedReport {
+    val embedded = field("operation").jsonObject
+    require(embedded.string("format") == "mothlight.operation/1")
+    val operation = embedded.operation(false, 0, emptyList())
+    val workflow = ReportWorkflow.Key(string("workflow"))
+    val bySequence = operation.steps.associateBy { it.sequence }
+    val keys = field("checkpoints").jsonArray
+    require(keys.size <= 128)
+    val attached = keys.map {
+        val checkpoint = it.jsonObject
+        val step = bySequence[checkpoint.nonnegative("sequence")] ?: invalid()
+        ImportedCheckpoint(OperationStepKey.Checkpoint(checkpoint.string("key")), step)
+    }.sortedBy { it.step.sequence }
+    require(attached.map { it.step.sequence }.distinct().size == attached.size)
+    return operation.copy(workflow = workflow, checkpoints = attached)
 }
 
 private fun JsonObject.operation(incident: Boolean, omittedLinks: Long, events: List<ImportedReportEvent>): ImportedReport {

@@ -313,4 +313,16 @@
     <string name="report_viewer_log">Log level: %1$s</string>
     <string name="report_viewer_log_kind">log</string>
     <string name="report_viewer_event_unavailable">%1$s: details unavailable in this report</string>
+    <string name="report_compare_export_toggle">Include workflow and checkpoint IDs for comparison (no labels)</string>
+    <string name="report_compare_open">Compare with another file</string>
+    <string name="report_compare_back">Back to first report</string>
+    <string name="report_compare_order">The first opened report is the baseline.</string>
+    <string name="report_compare_missing">Both files need an export with checkpoint identifiers.</string>
+    <string name="report_compare_different">These files describe different workflows.</string>
+    <string name="report_compare_no_shared">No uniquely matching checkpoints in these files.</string>
+    <string name="report_compare_matched">Matching checkpoints: %1$s</string>
+    <string name="report_compare_partial">Partial comparison: some checkpoints could not be matched or were omitted.</string>
+    <string name="report_compare_same">No outcome differences among matched checkpoints.</string>
+    <string name="report_compare_first">First visible difference</string>
+    <string name="report_compare_outcomes">Baseline: %1$s · Second: %2$s</string>
 </resources>

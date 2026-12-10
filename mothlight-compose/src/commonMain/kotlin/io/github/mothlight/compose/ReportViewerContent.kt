@@ -39,6 +39,7 @@ private sealed interface ViewerState {
 private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<ViewerState>(ViewerState.Empty) }
+    var compared by remember { mutableStateOf<ViewerState>(ViewerState.Empty) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf(0) }
@@ -46,49 +47,56 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
     val invalid = stringResource(Res.string.report_viewer_invalid)
     val unsupported = stringResource(Res.string.report_viewer_unsupported)
     val readFailed = stringResource(Res.string.report_viewer_read_failed)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(
-                enabled = !busy,
-                onClick = {
-                    if (busy) return@TextButton
-                    busy = true
-                    error = ""
-                    scope.launch {
-                        try {
-                            when (val file = openFile()) {
-                                ReportFileSelection.Cancelled -> Unit
-                                is ReportFileSelection.Bytes -> {
-                                    val result = importMothlightReport(file.content)
-                                    ensureActive()
-                                    when (result) {
-                                        is ReportImport.Opened -> {
-                                            selection = 0
-                                            state = ViewerState.Ready(result.report)
-                                        }
-                                        is ReportImport.Rejected -> error = when (result.error) {
-                                            ReportImportError.TooLarge -> tooLarge
-                                            ReportImportError.Invalid -> invalid
-                                            ReportImportError.UnsupportedFormat -> unsupported
-                                        }
-                                    }
-                                }
+    fun choose(second: Boolean) {
+        if (busy) return
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                when (val file = openFile()) {
+                    ReportFileSelection.Cancelled -> Unit
+                    is ReportFileSelection.Bytes -> {
+                        val result = importMothlightReport(file.content)
+                        ensureActive()
+                        when (result) {
+                            is ReportImport.Opened -> if (second) {
+                                compared = ViewerState.Ready(result.report)
+                            } else {
+                                selection = 0
+                                compared = ViewerState.Empty
+                                state = ViewerState.Ready(result.report)
                             }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            error = readFailed
-                        } finally {
-                            busy = false
+                            is ReportImport.Rejected -> error = when (result.error) {
+                                ReportImportError.TooLarge -> tooLarge
+                                ReportImportError.Invalid -> invalid
+                                ReportImportError.UnsupportedFormat -> unsupported
+                            }
                         }
                     }
-                },
-                modifier = Modifier.testTag("report-viewer-open"),
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ensureActive()
+                error = readFailed
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                enabled = !busy, onClick = { choose(false) }, modifier = Modifier.testTag("report-viewer-open"),
             ) { Text(stringResource(Res.string.report_viewer_open)) }
             if (state is ViewerState.Ready) {
                 TextButton(
+                    enabled = !busy, onClick = { choose(true) }, modifier = Modifier.testTag("report-compare-open"),
+                ) { Text(stringResource(Res.string.report_compare_open)) }
+                TextButton(
                     enabled = !busy,
-                    onClick = { state = ViewerState.Empty; error = "" },
+                    onClick = { state = ViewerState.Empty; compared = ViewerState.Empty; error = "" },
                     modifier = Modifier.testTag("report-viewer-close"),
                 ) { Text(stringResource(Res.string.report_viewer_close)) }
             }
@@ -97,7 +105,13 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
             color = MaterialTheme.colorScheme.error)
         when (val current = state) {
             ViewerState.Empty -> Text(stringResource(Res.string.report_viewer_empty))
-            is ViewerState.Ready -> ImportedReportContent(current.report, selection, { selection = it }, Modifier.weight(1f))
+            is ViewerState.Ready -> when (val second = compared) {
+                ViewerState.Empty -> ImportedReportContent(current.report, selection, { selection = it }, Modifier.weight(1f))
+                is ViewerState.Ready -> ReportComparisonContent(current.report, second.report, Modifier.weight(1f)) {
+                    compared = ViewerState.Empty
+                    error = ""
+                }
+            }
         }
     }
 }
@@ -126,14 +140,8 @@ private fun ImportedReportContent(report: ImportedReport, selection: Int, select
                     TextButton(onClick = { select(selection + 1) }, enabled = selection < report.steps.lastIndex,
                         modifier = Modifier.testTag("report-viewer-next")) { Text(stringResource(Res.string.next)) }
                 }
-                val outcome = when (step.outcome) {
-                    OperationStepOutcome.Started -> Res.string.operation_timeline_started
-                    OperationStepOutcome.Succeeded -> Res.string.operation_timeline_succeeded
-                    OperationStepOutcome.Failed -> Res.string.operation_timeline_failed
-                    OperationStepOutcome.Skipped -> Res.string.operation_timeline_skipped
-                    OperationStepOutcome.Cancelled -> Res.string.operation_timeline_cancelled
-                }
-                Text(stringResource(Res.string.report_viewer_step, step.sequence.toString(), stringResource(outcome),
+
+                Text(stringResource(Res.string.report_viewer_step, step.sequence.toString(), stringResource(reportOutcome(step.outcome)),
                     step.elapsedMillis.toString()), Modifier.testTag("report-viewer-step"))
                 if (step.label.isNotEmpty()) Text(step.label)
             }
@@ -163,4 +171,58 @@ private fun importedEventText(event: ImportedReportEvent): String = when (event)
         ImportedReportEventKind.Sql -> "SQL"
         ImportedReportEventKind.Log -> stringResource(Res.string.report_viewer_log_kind)
     })
+}
+
+private fun reportOutcome(outcome: OperationStepOutcome) = when (outcome) {
+    OperationStepOutcome.Started -> Res.string.operation_timeline_started
+    OperationStepOutcome.Succeeded -> Res.string.operation_timeline_succeeded
+    OperationStepOutcome.Failed -> Res.string.operation_timeline_failed
+    OperationStepOutcome.Skipped -> Res.string.operation_timeline_skipped
+    OperationStepOutcome.Cancelled -> Res.string.operation_timeline_cancelled
+}
+
+@Composable
+private fun ReportComparisonContent(
+    baseline: ImportedReport,
+    compared: ImportedReport,
+    modifier: Modifier,
+    back: () -> Unit,
+) {
+    val result = remember(baseline, compared) { compareImportedReports(baseline, compared) }
+    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            TextButton(onClick = back, modifier = Modifier.testTag("report-compare-back")) {
+                Text(stringResource(Res.string.report_compare_back))
+            }
+            Text(stringResource(Res.string.report_compare_order), style = MaterialTheme.typography.bodySmall)
+        }
+        when (result) {
+            is ImportedReportComparison.Unavailable -> item {
+                val message = when (result.reason) {
+                    ReportComparisonError.MissingKeys -> Res.string.report_compare_missing
+                    ReportComparisonError.DifferentWorkflow -> Res.string.report_compare_different
+                    ReportComparisonError.NoSharedCheckpoints -> Res.string.report_compare_no_shared
+                }
+                Text(stringResource(message), Modifier.testTag("report-compare-unavailable"))
+            }
+            is ImportedReportComparison.Ready -> {
+                item {
+                    Text(stringResource(Res.string.report_compare_matched, result.matched.toString()))
+                    if (result.partial) Text(stringResource(Res.string.report_compare_partial))
+                    if (result.differences.isEmpty()) Text(stringResource(Res.string.report_compare_same))
+                }
+                items(result.differences.size) { index ->
+                    val differing = result.differences[index]
+                    Column {
+                        if (index == 0) Text(stringResource(Res.string.report_compare_first),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(differing.key.value, Modifier.testTag("report-compare-key:${differing.key.value}"))
+                        Text(stringResource(Res.string.report_compare_outcomes,
+                            stringResource(reportOutcome(differing.baseline.outcome)),
+                            stringResource(reportOutcome(differing.compared.outcome))))
+                    }
+                }
+            }
+        }
+    }
 }

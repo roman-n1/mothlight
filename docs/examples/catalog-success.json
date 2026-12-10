@@ -1,0 +1,42 @@
+{
+  "format": "mothlight.operation-comparison/1",
+  "operation": {
+    "format": "mothlight.operation/1",
+    "operationId": 1,
+    "status": "succeeded",
+    "elapsedMillis": 71,
+    "omittedSteps": 0,
+    "steps": [
+      {
+        "sequence": 1,
+        "outcome": "succeeded",
+        "elapsedMillis": 60
+      },
+      {
+        "sequence": 2,
+        "outcome": "succeeded",
+        "elapsedMillis": 67
+      },
+      {
+        "sequence": 3,
+        "outcome": "succeeded",
+        "elapsedMillis": 71
+      }
+    ]
+  },
+  "workflow": "reader.catalog.refresh",
+  "checkpoints": [
+    {
+      "sequence": 1,
+      "key": "reader.catalog.http"
+    },
+    {
+      "sequence": 2,
+      "key": "reader.catalog.decode"
+    },
+    {
+      "sequence": 3,
+      "key": "reader.catalog.commit"
+    }
+  ]
+}
