@@ -132,7 +132,9 @@ Duration is statement lifetime from prepare/reset to reset/close, **not CPU time
 A long-lived open statement has no completed event yet. Bind arguments are never
 captured. SQL itself can contain literal values: use prepared parameters and
 avoid sensitive literals when enabling diagnostics. Connection/prepare failures
-before a statement exists are not recorded. Errors from step are rethrown.
+before a statement exists are not recorded. Errors from step, reset or close
+still reach the caller. A reset that repeats a step error records one failed
+execution, not two. A trace describes the attempted statement, not a commit.
 
 The event feed and distinct-query statistics have independent bounds. Totals
 survive event eviction until their query is evicted or history is cleared.
