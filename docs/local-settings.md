@@ -2,8 +2,8 @@
 
 Register the Local settings tool with one app-owned settings store. It shows
 which keys actually exist in the store, not defaults returned by application
-getters. Search by key and use **Refresh** to reread the same store. No write,
-background polling, history, sharing or data export.
+getters. Search by key and use **Refresh** to reread the same store. Mothlight
+provides no settings writer, background polling, history, sharing or export.
 
 ## Android SharedPreferences
 
@@ -30,8 +30,8 @@ test exercises the adapter against a real, separate preference store.
 
 ## Kotlin Multiplatform
 
-Pass an explicit snapshot from the store your app already uses. For example,
-if your host has Preferences DataStore (no DataStore dependency in Mothlight):
+Read from the store your app already uses. For example, if your host has
+Preferences DataStore (no DataStore dependency in Mothlight):
 
 ```kotlin
 import kotlinx.coroutines.flow.first
@@ -41,6 +41,14 @@ val source = LocalSettingsSource(visibleValues = setOf("compact_mode")) {
 }
 val tools = mothlightTools(mothlight) { tool(localSettingsTool(source)) }
 ```
+
+This recipe performs a normal DataStore read when the tab opens or is
+refreshed. That read can trigger migrations or corruption recovery configured
+by your app. It is not a passive view of the pre-migration store.
+
+If opening the inspector must not initiate storage access, supply a snapshot
+the host has already read. Until one is available, show the source as
+unavailable rather than treating the store as empty.
 
 For another platform store, supply its own read-only snapshot on an
 appropriate dispatcher. Use app-owned stores with static, non-sensitive
