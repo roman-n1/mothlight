@@ -1,4 +1,5 @@
 <resources>
     <string name="mock_request">Тестовый запрос Retrofit</string>
     <string name="add_row">Добавить строку в базу</string>
+    <string name="toggle_demo_setting">Переключить демо-настройку</string>
 </resources>

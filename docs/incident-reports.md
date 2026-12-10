@@ -61,3 +61,51 @@ exact bytes (UTF-8 JSON text) to the host's share callback; cancel sends nothing
 Clearing or evicting the operation closes its preview and prevents sharing.
 Separate feeds are read independently, so the preview is not a transactional
 snapshot of the entire application. Mothlight does not persist or upload it.
+
+## Open a report from another device
+
+Leaf Desktop: open the debug panel, choose **Open report**, then **Open report
+file**. Both `mothlight.operation/1` and `mothlight.incident/1` JSON are
+accepted. Step forward/back through the retained steps; an incident also
+shows its linked event metadata and omitted counts. This opens a read-only
+session, not a restored app state. The file is not uploaded or added to live
+logs, SQL, or Operations. Closing the tool discards the view.
+
+For another Compose host, register `reportViewerTool(openFile = { /* host file
+picker */ })` with `mothlightTools(...)`. The host returns
+`ReportFileSelection.Cancelled` or `ReportFileSelection.Bytes(bytes)`; cap
+reading at `MothlightReportImportLimit + 1` bytes to detect oversized files.
+For a custom UI, use `importMothlightReport(bytes)` from core. Treat a result as
+reported metadata, not trusted evidence or code to execute. The importer
+keeps only known fields, rejects unsupported versions, malformed or oversized
+files, and shows labels only if present in the export. It does not import the
+saved-log archive format or replay operations.
+
+## Compare two reports without the live app
+
+Use `comparableOperationTimelineTool(timeline, workflowFor = ..., onShare = ...)`
+to enable opt-in comparison exports for host-classified operations. In the
+operation's review dialog, choose **Include workflow and checkpoint IDs for
+comparison** and review the exact JSON. By default this option is off; ordinary
+operation and incident reports still omit identifiers and open normally.
+
+`workflowFor` must return `ReportWorkflow.Key("reader.catalog.refresh")` only
+for equivalent runs of that workflow and `ReportWorkflow.Unspecified` for
+others. Use static, non-sensitive IDs such as `reader.catalog.decode` for
+checkpoints; never use route arguments, account names or run-time values.
+The comparable format `mothlight.operation-comparison/1` omits all labels,
+even if ordinary label sharing was previously selected in the dialog.
+A custom host can call `snapshot.exportComparableReport(workflow)` and
+show the same preview/confirmation itself.
+
+In **Open report**, choose the baseline file first, then **Compare with
+another file**. Only unique checkpoint keys from the same workflow are
+matched; differences follow the first report's saved order. If nothing can
+be matched or history is incomplete, the viewer says so. A missing step
+does not prove it never ran. Older files and current incident files are
+viewable but not comparable because they do not have these identifiers.
+Nothing is uploaded, replayed or added to live history.
+
+Try it with the synthetic [successful catalog report](examples/catalog-success.json)
+and [failed catalog report](examples/catalog-failure.json). The HTTP checkpoint
+is identical; the first changed outcome is at `reader.catalog.decode`.

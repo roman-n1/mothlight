@@ -51,6 +51,25 @@ operations and steps fall out of the retained history; the tool labels omitted
 steps. Nothing is collected automatically, persisted or sent. Include and call
 the tool only in builds where you want these diagnostics.
 
+## Set an expected duration
+
+Leave `begin("Refresh catalog")` as-is for untimed diagnostics, or set a finite,
+positive expectation when starting an operation:
+
+```kotlin
+import kotlin.time.Duration.Companion.seconds
+
+val operation = timeline.begin("Refresh catalog", expectedDuration = 2.seconds)
+```
+
+A visible running operation changes from an expected-duration label to a
+still-running warning when monotonic elapsed time reaches the budget, even if
+no further milestones arrive. It disappears when the operation completes.
+The budget does not time out, cancel, or change the result of the work, and
+does not add events or change exported reports. The panel only waits for an
+active budget while observing it. `timeBudget(id)` reads the current state
+without scheduling anything.
+
 ## Compare a failed run with a successful one
 
 For steps worth comparing, supply stable keys in the host. For example, record
