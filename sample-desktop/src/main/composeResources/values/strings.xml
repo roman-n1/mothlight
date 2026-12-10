@@ -40,4 +40,6 @@
     <string name="refresh_lab_title">Refresh lab · isolated fixture data</string>
     <string name="refresh_lab_fail">Break refresh</string>
     <string name="report_open_file">Open Mothlight report</string>
+    <string name="report_save_file">Save Mothlight operation report</string>
+    <string name="report_save_failed">Could not save the report. Choose a new file name and try again.</string>
 </resources>

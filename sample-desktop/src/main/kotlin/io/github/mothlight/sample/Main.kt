@@ -10,10 +10,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.github.mothlight.ReportWorkflow
 import io.github.mothlight.compose.*
 import io.github.mothlight.sample.resources.*
 import java.awt.Frame
+import java.io.IOException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.stringResource
 
 fun main() = application {
@@ -28,6 +32,9 @@ fun main() = application {
     }
 }
 
+// The lab's operation timeline records only catalog refreshes.
+private val leafRefreshWorkflow = ReportWorkflow.Key("leaf.catalog.refresh")
+
 @Composable
 internal fun ReaderApp(
     dark: Boolean,
@@ -35,6 +42,7 @@ internal fun ReaderApp(
     demo: DemoSession = remember { DemoSession() },
     ownerFrame: Frame? = null,
     armRefreshFault: (() -> Unit)? = null,
+    reportFiles: DesktopReportFiles = remember { DesktopReportFiles() },
 ) {
     val scope = rememberCoroutineScope()
     val panelState = remember { MothlightPanelState() }
@@ -53,12 +61,37 @@ internal fun ReaderApp(
     LaunchedEffect(demo) { demo.firstFrame(); demo.initialize() }
     val exportTitle = stringResource(Res.string.saved_log_export_title)
     val reportOpenTitle = stringResource(Res.string.report_open_file)
-    val tools = remember(demo, ownerFrame, exportTitle, reportOpenTitle) {
+    val reportSaveTitle = stringResource(Res.string.report_save_file)
+    val reportSaveFailed = stringResource(Res.string.report_save_failed)
+    val reportMessages = remember { SnackbarHostState() }
+    val reportPicker = remember { Mutex() }
+    val refreshLab = armRefreshFault != null
+    val tools = remember(demo, ownerFrame, exportTitle, reportOpenTitle, reportSaveTitle, reportSaveFailed,
+        reportFiles, refreshLab, scope) {
+        val operations = if (refreshLab) comparableOperationTimelineTool(
+            demo.operationTimeline,
+            workflowFor = { leafRefreshWorkflow },
+            onShare = { preview ->
+                scope.launch {
+                    val failed = reportPicker.withLock {
+                        try {
+                            reportFiles.save(ownerFrame, reportSaveTitle, preview)
+                            false
+                        } catch (_: IOException) {
+                            true
+                        } catch (_: SecurityException) {
+                            true
+                        }
+                    }
+                    if (failed) reportMessages.showSnackbar(reportSaveFailed)
+                }
+            },
+        ) else operationTimelineTool(demo.operationTimeline)
         mothlightTools(demo.mothlight) {
-            tool(reportViewerTool({ openDesktopReport(ownerFrame, reportOpenTitle) }))
+            tool(reportViewerTool({ reportFiles.open(ownerFrame, reportOpenTitle) }))
             tool(databaseTool(demo.databaseSource))
             tool(roomSubscriptionsTool(demo.mothlight))
-            tool(operationTimelineTool(demo.operationTimeline))
+            tool(operations)
             tool(savedLogsTool(demo.mothlight, demo.savedLogs, System::currentTimeMillis, { report, json ->
                 exportDesktopSavedLogs(ownerFrame, exportTitle, report, json)
             }))
@@ -125,6 +158,7 @@ internal fun ReaderApp(
                 }
             }
             FloatingMemoryOverlay(demo.mothlight)
+            if (refreshLab) SnackbarHost(reportMessages)
         }
     }
 
