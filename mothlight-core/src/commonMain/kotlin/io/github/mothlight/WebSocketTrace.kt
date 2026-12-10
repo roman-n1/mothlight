@@ -1,9 +1,12 @@
 package io.github.mothlight
 
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
 
 private const val MAX_WEBSOCKET_PREVIEW_BYTES = 8192
 
@@ -27,35 +30,94 @@ class WebSocketTrace(
 ) {
     init { require(capacity > 0) }
 
-    private val sequence = MutableStateFlow(0L)
-    private val state = MutableStateFlow<List<IncomingWebSocketFrame>>(emptyList())
-    val frames = state.asStateFlow()
+    private data class TraceState(
+        val generation: Long = 0,
+        val paused: Boolean = false,
+        val sequence: Long = 0,
+        val lastSessionId: Long = 0,
+        val observations: WebSocketTraceSnapshot = WebSocketTraceSnapshot(),
+    )
+
+    private val state = MutableStateFlow(TraceState())
+    val snapshot: StateFlow<WebSocketTraceSnapshot> = state.project { it.observations }
+    val frames: StateFlow<List<IncomingWebSocketFrame>> = snapshot.project { it.frames }
     val captureJsonPreviews: Boolean get() = redactor.captureJsonBodies
     val previewLimitBytes: Int get() = minOf(redactor.bodyLimit, MAX_WEBSOCKET_PREVIEW_BYTES)
 
-    /**
-     * Use a static, non-sensitive label, distinct for sessions you want to distinguish.
-     * Text previews are redacted before entering the observable feed.
-     */
+    /** Use a static, non-sensitive label. The returned handle is unique even if labels repeat. */
+    fun beginSession(label: String, enteredAtMillis: Long): WebSocketSessionCapture {
+        val safeLabel = label.take(128)
+        while (true) {
+            val current = state.value
+            if (current.paused || !enabled()) return WebSocketSessionCapture(this, current.generation, 0, safeLabel)
+            val id = current.lastSessionId + 1
+            val row = WebSocketSessionObservation(id, safeLabel, enteredAtMillis)
+            val updated = current.copy(lastSessionId = id, observations = current.observations.copy(
+                sessions = (current.observations.sessions + row).takeLast(capacity),
+            ))
+            if (state.compareAndSet(current, updated)) return WebSocketSessionCapture(this, current.generation, id, safeLabel)
+        }
+    }
+
+    /** Use a static, non-sensitive label. Called by the original frame-only integration. */
     fun recordIncoming(
         session: String,
         kind: WebSocketFrameKind,
         sizeBytes: Int,
         timestampMillis: Long,
         preview: CapturedBody = CapturedBody.NotCaptured,
+    ) = recordFrame(state.value.generation, 0, session.take(128), kind, sizeBytes, timestampMillis, preview)
+
+    internal fun recordScopedFrame(
+        capture: WebSocketSessionCapture,
+        kind: WebSocketFrameKind,
+        sizeBytes: Int,
+        timestampMillis: Long,
+        preview: CapturedBody,
     ) {
-        if (!enabled()) return
+        if (capture.id != 0L) recordFrame(capture.generation, capture.id, capture.label, kind, sizeBytes, timestampMillis, preview)
+    }
+
+    private fun recordFrame(
+        generation: Long,
+        id: Long,
+        label: String,
+        kind: WebSocketFrameKind,
+        sizeBytes: Int,
+        timestampMillis: Long,
+        preview: CapturedBody,
+    ) {
+        fun accepts(current: TraceState) =
+            !current.paused && enabled() && current.generation == generation
+        if (!accepts(state.value)) return
         require(sizeBytes >= 0)
         val captured = when {
             kind != WebSocketFrameKind.Text || !captureJsonPreviews || preview == CapturedBody.NotCaptured -> CapturedBody.NotCaptured
             sizeBytes > previewLimitBytes -> CapturedBody.TooLarge
             else -> boundedPreview(redactor.body(boundedPreview(preview)))
         }
-        val item = IncomingWebSocketFrame(
-            sequence.updateAndGet { it + 1 }, session.take(128), kind, sizeBytes, timestampMillis, captured,
-        )
-        // Do not let a delayed concurrent publication reorder or evict newer observations.
-        state.update { (it + item).sortedBy(IncomingWebSocketFrame::sequence).takeLast(capacity) }
+        state.update { current ->
+            if (!accepts(current)) return@update current
+            val sequence = current.sequence + 1
+            val item = IncomingWebSocketFrame(sequence, label, kind, sizeBytes, timestampMillis, captured)
+            val previousFrames = current.observations.frames
+            val retained = (previousFrames + item).takeLast(capacity)
+            val previousLinks = current.observations.frameSessions
+            val remainingLinks = if (previousFrames.size == capacity) previousLinks - previousFrames.first().sequence else previousLinks
+            val links = if (id == 0L) remainingLinks else remainingLinks + (sequence to WebSocketFrameSession.Tracked(id))
+            current.copy(sequence = sequence, observations = current.observations.copy(frames = retained, frameSessions = links))
+        }
+    }
+
+    internal fun updateSession(
+        capture: WebSocketSessionCapture,
+        update: (WebSocketSessionObservation) -> WebSocketSessionObservation,
+    ) {
+        state.update { current ->
+            if (current.paused || !enabled() || current.generation != capture.generation || capture.id == 0L) return@update current
+            val sessions = current.observations.sessions.map { if (it.id == capture.id) update(it) else it }
+            current.copy(observations = current.observations.copy(sessions = sessions))
+        }
     }
 
     private fun boundedPreview(body: CapturedBody): CapturedBody = when {
@@ -64,5 +126,31 @@ class WebSocketTrace(
         else -> body
     }
 
-    fun clear() { state.value = emptyList() }
+    internal fun setCaptureEnabled(value: Boolean) {
+        state.update { current ->
+            when {
+                current.paused == !value -> current
+                value -> current.copy(paused = false)
+                else -> current.copy(generation = current.generation + 1, paused = true, observations = current.observations.copy(
+                    sessions = current.observations.sessions.map {
+                        if (it.handler == WebSocketHandlerState.Running || it.close == WebSocketCloseReport.NotObserved)
+                            it.copy(recordingInterrupted = true) else it
+                    },
+                ))
+            }
+        }
+    }
+
+    fun clear() { state.update { it.copy(generation = it.generation + 1, observations = WebSocketTraceSnapshot()) } }
 }
+
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private fun <T : Any, U : Any> StateFlow<T>.project(transform: (T) -> U): StateFlow<U> =
+    object : StateFlow<U> {
+        override val value: U get() = transform(this@project.value)
+        override val replayCache: List<U> get() = listOf(value)
+        override suspend fun collect(collector: FlowCollector<U>): Nothing {
+            this@project.map(transform).distinctUntilChanged().collect(collector)
+            error("StateFlow cannot complete")
+        }
+    }

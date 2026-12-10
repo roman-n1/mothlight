@@ -15,6 +15,7 @@ class Mothlight(capacity: Int = 200, redactor: Redactor = Redactor(), memoryOver
     fun setEnabled(value: Boolean) {
         roomSubscriptions.setEnabled(value)
         network.setEnabled(value)
+        webSockets.setCaptureEnabled(value)
     }
     fun clear() {
         network.clear()
