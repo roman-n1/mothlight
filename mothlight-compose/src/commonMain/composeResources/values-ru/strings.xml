@@ -280,4 +280,14 @@
     <string name="operation_timeline_failed">Не удалось</string>
     <string name="operation_timeline_skipped">Пропущен</string>
     <string name="operation_timeline_cancelled">Отменено</string>
+    <string name="operation_compare_open">Сравнить с успешным запуском</string>
+    <string name="operation_compare_pick">Выберите успешный запуск</string>
+    <string name="operation_compare_title">Сравнение контрольных точек</string>
+    <string name="operation_compare_truncated">Ранние шаги вытеснены из истории. Сравниваются только сохранённые шаги.</string>
+    <string name="operation_compare_unmatched">Нет общих контрольных точек с уникальными ключами.</string>
+    <string name="operation_compare_equal">Результаты совпали у всех сопоставленных контрольных точек.</string>
+    <string name="operation_compare_count">Контрольных точек с разными результатами: %1$s</string>
+    <string name="operation_compare_first">Первое видимое расхождение в порядке успешного запуска</string>
+    <string name="operation_compare_baseline_step">Успешный запуск: %1$s · %2$s</string>
+    <string name="operation_compare_failed_step">Сбойный запуск: %1$s · %2$s</string>
 </resources>

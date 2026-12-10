@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Opt-in host diagnostics; no operation is observed unless its handle is explicitly used. */
@@ -40,6 +42,8 @@ private fun operationTool(timeline: OperationTimeline, id: String, sharing: Oper
 private sealed interface OperationTimelineDestination {
     data object List : OperationTimelineDestination
     data class Details(val id: OperationId) : OperationTimelineDestination
+    data class PickBaseline(val failed: OperationId) : OperationTimelineDestination
+    data class Compare(val baseline: OperationId, val failed: OperationId) : OperationTimelineDestination
 }
 
 @Composable
@@ -48,39 +52,152 @@ private fun OperationTimelineContent(timeline: OperationTimeline, sharing: Opera
     var destination by remember(timeline) {
         mutableStateOf<OperationTimelineDestination>(OperationTimelineDestination.List)
     }
-    val selected = when (val current = destination) {
-        OperationTimelineDestination.List -> emptyList()
-        is OperationTimelineDestination.Details -> operations.filter { it.id == current.id }
-    }
-    when {
-        selected.isEmpty() -> {
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(Res.string.operation_timeline_hint), style = MaterialTheme.typography.bodySmall)
-                if (operations.isEmpty()) Text(stringResource(Res.string.operation_timeline_empty))
-                if (operations.isNotEmpty()) {
-                    TextButton(onClick = timeline::clear, modifier = Modifier.testTag("operation-clear")) {
-                        Text(stringResource(Res.string.operation_timeline_clear))
-                    }
+    val baselines = operations.filter { it.status == OperationStatus.Succeeded && it.hasCheckpoints() }
+    when (val current = destination) {
+        OperationTimelineDestination.List -> Unit
+        is OperationTimelineDestination.Details -> {
+            val index = operations.indexOfFirst { it.id == current.id }
+            if (index >= 0) {
+                val operation = operations[index]
+                val canCompare = operation.status == OperationStatus.Failed &&
+                    operation.hasCheckpoints() && baselines.isNotEmpty()
+                OperationDetails(
+                    operation, timeline, sharing, modifier,
+                    canCompare = canCompare,
+                    onBack = { destination = OperationTimelineDestination.List },
+                    onCompare = { destination = OperationTimelineDestination.PickBaseline(operation.id) },
+                )
+                return
+            }
+        }
+        is OperationTimelineDestination.PickBaseline -> {
+            if (baselines.isNotEmpty() && operations.any { it.id == current.failed }) {
+                OperationList(
+                    baselines, modifier, OperationListMode.BaselinePicker {
+                        destination = OperationTimelineDestination.Details(current.failed)
+                    },
+                    onSelect = { destination = OperationTimelineDestination.Compare(it, current.failed) },
+                )
+                return
+            }
+        }
+        is OperationTimelineDestination.Compare -> {
+            val baselineIndex = operations.indexOfFirst { it.id == current.baseline }
+            val failedIndex = operations.indexOfFirst { it.id == current.failed }
+            if (baselineIndex >= 0 && failedIndex >= 0) {
+                OperationComparisonContent(operations[baselineIndex], operations[failedIndex], modifier) {
+                    destination = OperationTimelineDestination.PickBaseline(current.failed)
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("operation-list")) {
-                    items(operations.asReversed(), key = { it.id.value }) { operation ->
-                        Column(
-                            Modifier.fillMaxWidth().testTag("operation-row:${operation.id.value}").clickable {
-                                destination = OperationTimelineDestination.Details(operation.id)
-                            }.padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            OperationSummary(operation)
-                        }
-                        HorizontalDivider()
+                return
+            }
+        }
+    }
+    OperationList(
+        operations, modifier, OperationListMode.History(timeline::clear),
+        onSelect = { destination = OperationTimelineDestination.Details(it) },
+    )
+}
+
+private fun OperationSnapshot.hasCheckpoints() = steps.any { it.key is OperationStepKey.Checkpoint }
+
+private sealed interface OperationListMode {
+    data class History(val clear: () -> Unit) : OperationListMode
+    data class BaselinePicker(val back: () -> Unit) : OperationListMode
+}
+
+@Composable
+private fun OperationList(
+    operations: List<OperationSnapshot>,
+    modifier: Modifier,
+    mode: OperationListMode,
+    onSelect: (OperationId) -> Unit,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (mode) {
+            is OperationListMode.BaselinePicker -> {
+                TextButton(onClick = mode.back, modifier = Modifier.testTag("operation-compare-back")) {
+                    Text(stringResource(Res.string.previous))
+                }
+                Text(stringResource(Res.string.operation_compare_pick), style = MaterialTheme.typography.bodySmall)
+            }
+            is OperationListMode.History -> {
+                Text(stringResource(Res.string.operation_timeline_hint), style = MaterialTheme.typography.bodySmall)
+                if (operations.isEmpty()) {
+                    Text(stringResource(Res.string.operation_timeline_empty))
+                } else {
+                    TextButton(onClick = mode.clear, modifier = Modifier.testTag("operation-clear")) {
+                        Text(stringResource(Res.string.operation_timeline_clear))
                     }
                 }
             }
         }
-        else -> OperationDetails(selected.single(), timeline, sharing, modifier) {
-            destination = OperationTimelineDestination.List
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("operation-list")) {
+            items(operations.asReversed(), key = { it.id.value }) { operation ->
+                Column(
+                    Modifier.fillMaxWidth().testTag("operation-row:${operation.id.value}").clickable {
+                        onSelect(operation.id)
+                    }.padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OperationSummary(operation)
+                }
+                HorizontalDivider()
+            }
         }
     }
+}
+
+@Composable
+private fun OperationComparisonContent(
+    baseline: OperationSnapshot,
+    failed: OperationSnapshot,
+    modifier: Modifier,
+    onBack: () -> Unit,
+) {
+    val comparison = remember(baseline, failed) { compareOperationCheckpoints(baseline, failed) }
+    Column(modifier.testTag("operation-comparison")) {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("operation-compare-back")) {
+            Text(stringResource(Res.string.previous))
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text(stringResource(Res.string.operation_compare_title), style = MaterialTheme.typography.titleMedium)
+                OperationSummary(baseline)
+                OperationSummary(failed)
+                if (comparison.hasDroppedSteps) Text(stringResource(Res.string.operation_compare_truncated))
+                when {
+                    comparison.matchedCheckpointCount == 0 -> Text(stringResource(Res.string.operation_compare_unmatched))
+                    comparison.differences.isEmpty() -> Text(stringResource(Res.string.operation_compare_equal))
+                    else -> Text(stringResource(Res.string.operation_compare_count, comparison.differences.size.toString()))
+                }
+            }
+            itemsIndexed(comparison.differences, key = { _, difference -> difference.key.value }) { index, difference ->
+                Column(Modifier.fillMaxWidth().testTag("operation-difference:${difference.key.value}")) {
+                    if (index == 0) {
+                        Text(stringResource(Res.string.operation_compare_first), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(difference.key.value, style = MaterialTheme.typography.titleSmall)
+                    CompareStep(Res.string.operation_compare_baseline_step, difference.baseline)
+                    CompareStep(Res.string.operation_compare_failed_step, difference.compared)
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompareStep(format: StringResource, step: OperationStep) {
+    Text(
+        stringResource(
+            format,
+            step.label.ifBlank { stringResource(Res.string.operation_timeline_unnamed) },
+            stringResource(step.outcome.label()),
+        ),
+    )
 }
 
 @Composable
@@ -99,13 +216,20 @@ private fun OperationDetails(
     timeline: OperationTimeline,
     sharing: OperationSharing,
     modifier: Modifier,
+    canCompare: Boolean,
     onBack: () -> Unit,
+    onCompare: () -> Unit,
 ) {
     Column(modifier.testTag("operation-details:${operation.id.value}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.testTag("operation-back")) {
             Text(stringResource(Res.string.previous))
         }
         OperationSummary(operation)
+        if (canCompare) {
+            TextButton(onClick = onCompare, modifier = Modifier.testTag("operation-compare-open")) {
+                Text(stringResource(Res.string.operation_compare_open))
+            }
+        }
         if (sharing is OperationSharing.Host) {
             OperationReportButton(operation, sharing.share) {
                 timeline.operations.value.any { it.id == operation.id }
