@@ -31,8 +31,9 @@ sample uses a mock transport and requires no Compose compiler plugin in the host
 Run `./gradlew :sample-desktop:run` for the desktop example, or
 `./gradlew :sample-desktop:createDistributable` to build an application image.
 `./gradlew :sample-desktop:runDistributable` launches that image.
-The sample uses a full JDK 21 toolchain for compilation and packaging; Android
-Studio's bundled runtime may lack `jpackage`. Native images include the extra
+The Gradle daemon requires JDK 25 (see [`gradle-daemon-jvm.properties`](../gradle/gradle-daemon-jvm.properties)).
+The sample uses a separate, full JDK 21 toolchain for compilation and packaging;
+Android Studio's bundled runtime may lack `jpackage`. Native images include the extra
 JDK modules reported by `suggestModules`. macOS packaging uses version `1.0.0`
 because `jpackage` rejects a zero major version and `-SNAPSHOT` suffixes.
 
