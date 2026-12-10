@@ -64,7 +64,7 @@ samples and generated code are outside the rule. See the
 | Follow the question | Find the evidence |
 | --- | --- |
 | **What went over the wire?** | Inspect HTTP traffic through Ktor or OkHttp/Retrofit, with redacted headers and optional JSON capture. |
-| **What did the app receive over WebSocket?** | [Observe an existing Ktor read](docs/websocket.md), with incoming frame metadata and an opt-in redacted JSON preview. |
+| **What did the app observe over WebSocket?** | [Observe Ktor session activity](docs/websocket.md): incoming frames, opt-in redacted JSON previews and metadata for existing send calls that returned. |
 | **What's really in the database?** | Browse live Room 2/3 table pages, trace SQLite execution, and inspect explicitly observed DAO subscriptions. |
 | **How did the app get here?** | Record startup milestones through explicit host hooks. |
 | **Where did this action stop?** | Follow an [explicit operation timeline](docs/operation-timeline.md) across the steps the host marks. |

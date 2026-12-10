@@ -100,7 +100,7 @@
     <string name="http_empty_recording">Запросы появятся здесь во время записи.</string>
     <string name="http_empty_disabled">Начните запись для просмотра HTTP-запросов.</string>
     <string name="websocket_tool">WebSocket</string>
-    <string name="websocket_hint">Входящие кадры, полученные приложением. Размер указан без служебных данных протокола.</string>
+    <string name="websocket_hint">События WebSocket, наблюдаемые приложением. Размер кадра указан без служебных данных протокола.</string>
     <string name="websocket_empty">Входящих кадров пока нет.</string>
     <string name="websocket_unnamed_session">Сессия без названия</string>
     <string name="websocket_frame_summary">№%1$s · %2$s · %3$s Б</string>
@@ -295,7 +295,10 @@
     <string name="operation_compare_first">Первое видимое расхождение в порядке успешного запуска</string>
     <string name="operation_compare_baseline_step">Успешный запуск: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Сбойный запуск: %1$s · %2$s</string>
-    <string name="websocket_frames_tab">Кадры</string>
+    <string name="websocket_frames_tab">Входящие</string>
+    <string name="websocket_outgoing_tab">Исходящие</string>
+    <string name="websocket_outgoing_hint">Только вызовы send, завершившиеся без ошибки. Доставка неизвестна.</string>
+    <string name="websocket_outgoing_empty">Пока нет записей о завершившихся вызовах send.</string>
     <string name="websocket_sessions_tab">Сеансы (%1$s)</string>
     <string name="websocket_no_sessions">Нет записанных сеансов. Запись сеансов подключается отдельно.</string>
     <string name="websocket_session_heading">№%1$s · %2$s</string>

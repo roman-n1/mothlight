@@ -22,6 +22,16 @@ data class IncomingWebSocketFrame(
     val preview: CapturedBody,
 )
 
+/** Metadata from a host send call that returned, not a wire capture or delivery receipt. */
+data class OutgoingWebSocketSendReturn(
+    val sequence: Long,
+    val sessionId: Long,
+    val session: String,
+    val kind: WebSocketFrameKind,
+    val sizeBytes: Int,
+    val timestampMillis: Long,
+)
+
 /** A bounded feed. No sockets or frame bytes are owned by the recorder. */
 class WebSocketTrace(
     private val capacity: Int = 200,
@@ -35,12 +45,16 @@ class WebSocketTrace(
         val paused: Boolean = false,
         val sequence: Long = 0,
         val lastSessionId: Long = 0,
+        val outgoingSequence: Long = 0,
+        val outgoing: List<OutgoingWebSocketSendReturn> = emptyList(),
         val observations: WebSocketTraceSnapshot = WebSocketTraceSnapshot(),
     )
 
     private val state = MutableStateFlow(TraceState())
     val snapshot: StateFlow<WebSocketTraceSnapshot> = state.project { it.observations }
     val frames: StateFlow<List<IncomingWebSocketFrame>> = snapshot.project { it.frames }
+    /** Independently bounded from incoming frames, with its own observation sequence. */
+    val outgoing: StateFlow<List<OutgoingWebSocketSendReturn>> = state.project { it.outgoing }
     val captureJsonPreviews: Boolean get() = redactor.captureJsonBodies
     val previewLimitBytes: Int get() = minOf(redactor.bodyLimit, MAX_WEBSOCKET_PREVIEW_BYTES)
 
@@ -109,6 +123,24 @@ class WebSocketTrace(
         }
     }
 
+    internal fun recordOutgoingSendReturn(
+        capture: WebSocketSessionCapture,
+        kind: WebSocketFrameKind,
+        sizeBytes: Int,
+        timestampMillis: Long,
+    ) {
+        if (capture.id == 0L || sizeBytes < 0 ||
+            (kind != WebSocketFrameKind.Text && kind != WebSocketFrameKind.Binary)) return
+        state.update { current ->
+            if (current.paused || !enabled() || current.generation != capture.generation) return@update current
+            val sequence = current.outgoingSequence + 1
+            val observation = OutgoingWebSocketSendReturn(
+                sequence, capture.id, capture.label, kind, sizeBytes, timestampMillis,
+            )
+            current.copy(outgoingSequence = sequence, outgoing = (current.outgoing + observation).takeLast(capacity))
+        }
+    }
+
     internal fun updateSession(
         capture: WebSocketSessionCapture,
         update: (WebSocketSessionObservation) -> WebSocketSessionObservation,
@@ -141,7 +173,11 @@ class WebSocketTrace(
         }
     }
 
-    fun clear() { state.update { it.copy(generation = it.generation + 1, observations = WebSocketTraceSnapshot()) } }
+    fun clear() {
+        state.update {
+            it.copy(generation = it.generation + 1, outgoing = emptyList(), observations = WebSocketTraceSnapshot())
+        }
+    }
 }
 
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)

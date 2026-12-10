@@ -4,7 +4,9 @@ import io.github.mothlight.CapturedBody
 import io.github.mothlight.Mothlight
 import io.github.mothlight.Redactor
 import io.github.mothlight.WebSocketFrameKind
+import io.github.mothlight.WebSocketTrace
 import io.ktor.websocket.Frame
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -14,6 +16,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class MothlightWebSocketsTest {
+    // A custom field makes this fixture ineligible for JVM coroutine stack-trace copying.
+    private class TestSendFailure(val marker: Int) : IllegalStateException("test closure")
     @Test fun sameFramesAreDeliveredOnceInOrderAndHistoryIsBounded() = runTest {
         val mothlight = Mothlight(capacity = 2)
         val incoming = Channel<Frame>(Channel.UNLIMITED)
@@ -94,5 +98,73 @@ class MothlightWebSocketsTest {
         val frame = Frame.Text("{\"value\":\"" + "a".repeat(8192) + "\"}")
         mothlight.recordIncomingFrame("session", frame, captureJsonPreview = true)
         assertEquals(CapturedBody.TooLarge, mothlight.webSockets.frames.value.single().preview)
+    }
+
+    @Test fun suspendedSendKeepsItsOriginalChannelAndCannotCrossARecordingPause() = runTest {
+        val mothlight = Mothlight().also { it.setEnabled(true) }
+        val trace = mothlight.webSockets
+        val old = trace.beginSession("chat", 1)
+        val channel = Channel<Frame>()
+        val pending = Frame.Text("old")
+        val deferred = launch(start = CoroutineStart.UNDISPATCHED) { channel.sendWithMothlight(pending, old) }
+
+        assertTrue(trace.outgoing.value.isEmpty())
+        mothlight.setEnabled(false)
+        mothlight.setEnabled(true)
+        val current = trace.beginSession("chat", 2)
+        assertSame(pending, channel.receive())
+        deferred.join()
+        assertTrue(trace.outgoing.value.isEmpty())
+
+        val buffer = Channel<Frame>(1)
+        val message = Frame.Text("界")
+        buffer.sendWithMothlight(message, current)
+        assertSame(message, buffer.receive())
+        assertTrue(buffer.tryReceive().isFailure)
+        val seen = trace.outgoing.value.single()
+        assertEquals(2L, seen.sessionId)
+        assertEquals(WebSocketFrameKind.Text, seen.kind)
+        assertEquals(3, seen.sizeBytes)
+    }
+
+    @Test fun failuresAndPostHandoffCancellationNeverLookLikeNormalSendReturns() = runTest {
+        val mothlight = Mothlight().also { it.setEnabled(true) }
+        val trace = mothlight.webSockets
+        val session = trace.beginSession("chat", 1)
+        val frame = Frame.Text("message")
+        val closed = Channel<Frame>()
+        val failure = TestSendFailure(41)
+        closed.close(failure)
+        assertSame(failure, assertFailsWith<TestSendFailure> { closed.sendWithMothlight(frame, session) })
+
+        val rendezvous = Channel<Frame>()
+        var sawCancellation = false
+        val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                rendezvous.sendWithMothlight(frame, session)
+                fail("sender must observe cancellation")
+            } catch (cancelled: CancellationException) {
+                sawCancellation = true
+                throw cancelled
+            }
+        }
+        // The channel consumer already got the frame, but the sender continuation has not run.
+        assertSame(frame, rendezvous.tryReceive().getOrThrow())
+        sender.cancelAndJoin()
+        assertTrue(sawCancellation)
+        assertTrue(trace.outgoing.value.isEmpty())
+        assertTrue(rendezvous.tryReceive().isFailure)
+    }
+
+    @Test fun anObservationFailureCannotReplaceAnAlreadySuccessfulSend() = runTest {
+        var recorderHealthy = true
+        val trace = WebSocketTrace(enabled = { check(recorderHealthy); true })
+        val session = trace.beginSession("chat", 1)
+        val frame = Frame.Text("message")
+        val channel = Channel<Frame>(1)
+        recorderHealthy = false
+        channel.sendWithMothlight(frame, session)
+        assertSame(frame, channel.receive())
+        assertTrue(trace.outgoing.value.isEmpty())
     }
 }

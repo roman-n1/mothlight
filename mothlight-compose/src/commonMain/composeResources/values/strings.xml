@@ -100,7 +100,7 @@
     <string name="http_empty_recording">Requests will appear here while recording.</string>
     <string name="http_empty_disabled">Start recording to inspect HTTP requests.</string>
     <string name="websocket_tool">WebSocket</string>
-    <string name="websocket_hint">Incoming frames observed by the app. Frame size excludes protocol overhead.</string>
+    <string name="websocket_hint">App-observed WebSocket activity. Frame size excludes protocol overhead.</string>
     <string name="websocket_empty">No incoming frames recorded.</string>
     <string name="websocket_unnamed_session">Unnamed session</string>
     <string name="websocket_frame_summary">#%1$s · %2$s · %3$s B</string>
@@ -295,7 +295,10 @@
     <string name="operation_compare_first">First visible difference in the successful run’s order</string>
     <string name="operation_compare_baseline_step">Successful run: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Failed run: %1$s · %2$s</string>
-    <string name="websocket_frames_tab">Frames</string>
+    <string name="websocket_frames_tab">Incoming</string>
+    <string name="websocket_outgoing_tab">Outgoing</string>
+    <string name="websocket_outgoing_hint">Only calls where send returned normally; delivery is unknown.</string>
+    <string name="websocket_outgoing_empty">No outgoing send returns recorded.</string>
     <string name="websocket_sessions_tab">Sessions (%1$s)</string>
     <string name="websocket_no_sessions">No recorded sessions. Session recording is opt-in.</string>
     <string name="websocket_session_heading">#%1$s · %2$s</string>

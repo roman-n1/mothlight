@@ -77,4 +77,40 @@ class WebSocketLifecycleLoopbackTest {
             server.stop(gracePeriodMillis = 0, timeoutMillis = 1_000)
         }
     }
+
+    @Test fun aHostSendAndExistingReceiveKeepTheirFrameAndSessionIdentity() = runBlocking {
+        val mothlight = Mothlight().also { it.setEnabled(true) }
+        val appMessage = "界"
+        val server = embeddedServer(ServerCio, host = "127.0.0.1", port = 0) {
+            install(ServerWebSockets)
+            routing {
+                serverWebSocket("/echo") {
+                    val message = incoming.receive() as Frame.Text
+                    outgoing.send(Frame.Text(message.readText()))
+                }
+            }
+        }.start(wait = false)
+        val client = HttpClient(ClientCio) { install(ClientWebSockets) }
+        try {
+            withTimeout(10_000) {
+                val port = server.engine.resolvedConnectors().single().port
+                client.clientWebSocket("ws://127.0.0.1:$port/echo") {
+                    val connection = this
+                    withMothlightWebSocketSession(mothlight, "chat") {
+                        connection.sendWithMothlight(Frame.Text(appMessage), this)
+                        assertEquals(appMessage, assertIs<Frame.Text>(incoming.receiveWithMothlight(this)).readText())
+                    }
+                }
+            }
+            val trace = mothlight.webSockets
+            val outgoing = trace.outgoing.value.single()
+            assertEquals(3, outgoing.sizeBytes)
+            assertFalse(outgoing.toString().contains(appMessage))
+            val inbound = trace.snapshot.value.frames.single()
+            assertEquals(WebSocketFrameSession.Tracked(outgoing.sessionId), trace.snapshot.value.sessionForFrame(inbound.sequence))
+        } finally {
+            client.close()
+            server.stop(gracePeriodMillis = 0, timeoutMillis = 1_000)
+        }
+    }
 }

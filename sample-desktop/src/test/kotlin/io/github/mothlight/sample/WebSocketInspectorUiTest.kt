@@ -7,6 +7,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.mothlight.Mothlight
 import io.github.mothlight.Redactor
 import io.github.mothlight.WebSocketCloseReport
+import io.github.mothlight.WebSocketFrameKind
 import io.github.mothlight.WebSocketHandlerState
 import io.github.mothlight.compose.*
 import io.github.mothlight.ktor.recordIncomingFrame
@@ -56,5 +57,28 @@ class WebSocketInspectorUiTest {
         onNodeWithTag("websocket-frame-1").assertTextEquals("#2 · chat")
         onNodeWithTag("websocket-frame-2").assertDoesNotExist()
         onNodeWithText("host-only payload").assertDoesNotExist()
+    }
+
+    @Test fun showsSendReturnSeparatelyFromIncomingFramesAndClearsBoth() = runDesktopComposeUiTest(width = 420, height = 560) {
+        val mothlight = Mothlight().also { it.setEnabled(true) }
+        val tools = MothlightTools(listOf(webSocketTool(mothlight)))
+        setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+        runOnIdle {
+            val session = mothlight.webSockets.beginSession("chat", 1)
+            session.recordIncomingFrame(Frame.Text("inbound"))
+            session.recordOutgoingSendReturn(WebSocketFrameKind.Text, 3, 2)
+        }
+        onNodeWithTag("websocket-frame-1").assertIsDisplayed()
+        onNodeWithTag("websocket-outgoing-1").assertDoesNotExist()
+        onNodeWithTag("websocket-show-outgoing").performClick()
+        onNodeWithTag("websocket-outgoing-1").assertTextEquals("#1 · chat")
+        onNodeWithText("delivery is unknown", substring = true).assertIsDisplayed()
+        onNodeWithTag("websocket-frame-1").assertDoesNotExist()
+        onNodeWithTag("websocket-preview-1").assertDoesNotExist()
+        runOnIdle { mothlight.clear() }
+        onNodeWithTag("websocket-outgoing-1").assertDoesNotExist()
+        onNodeWithTag("websocket-show-frames").performClick()
+        onNodeWithTag("websocket-frame-1").assertDoesNotExist()
     }
 }
