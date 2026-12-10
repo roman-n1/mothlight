@@ -6,15 +6,17 @@ Mount the Mothlight panel in an Android Activity or Fragment that uses Views.
 
 ## Add it
 
-Follow the [repository setup](../README.md#use-from-source), then add this to the Android app module's dependencies:
+Follow the [repository setup](../README.md#use-from-source), then add this to the Android app module's debug dependencies:
 
 ```kotlin
-implementation("io.github.roman-n1.mothlight:mothlight-android:1.0.0-beta.1")
+debugImplementation("io.github.roman-n1.mothlight:mothlight-android:1.0.0-beta.1")
 ```
 
 ## Use it
 
-In an Activity with a view-tree lifecycle owner, create the view in
+Keep the panel and its Mothlight imports in `src/debug`; shared app code can
+call an app-owned interface with a no-op implementation in `src/release`.
+In a debug Activity with a view-tree lifecycle owner, create the view in
 `onCreate` after calling `super.onCreate`. Here `mothlight` is the same enabled
 instance used by your instrumentation:
 

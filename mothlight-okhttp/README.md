@@ -6,15 +6,23 @@ Observe requests made by OkHttp, including calls from Retrofit on the same clien
 
 ## Add it
 
-Follow the [repository setup](../README.md#use-from-source), then add this to an Android or JVM source set dependencies:
+Follow the [repository setup](../README.md#use-from-source), then use the dependency configuration for your host:
 
 ```kotlin
+// Android app: choose this for debug-only instrumentation.
+debugImplementation("io.github.roman-n1.mothlight:mothlight-okhttp:1.0.0-beta.1")
+```
+
+```kotlin
+// JVM app:
 implementation("io.github.roman-n1.mothlight:mothlight-okhttp:1.0.0-beta.1")
 ```
 
 ## Use it
 
-Add the interceptor to your existing client builder and use that client for your requests:
+In an Android app, keep the Mothlight import and interceptor wiring in `src/debug`
+so the release client does not reference it. Add the interceptor to your existing
+client builder and use that client for your requests:
 
 ```kotlin
 import io.github.mothlight.okhttp.MothlightInterceptor

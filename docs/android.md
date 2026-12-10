@@ -6,13 +6,14 @@ The interceptor module has no Compose dependency.
 
 ## Network capture
 
-During the alpha, add `includeBuild("../mothlight")` to settings. For debug-only
+For a source checkout, follow [repository setup](../README.md#use-from-source).
+For debug-only
 integration, put Mothlight-specific wiring in `src/debug` and expose an app-owned
 interface with a no-op implementation in `src/release`.
 
 ```kotlin
 // app/build.gradle.kts
-// The library is not yet on Maven Central; these coordinates use composite substitution.
+// With a source checkout, Gradle resolves these coordinates via composite substitution.
 debugImplementation("io.github.roman-n1.mothlight:mothlight-okhttp:1.0.0-beta.1")
 debugImplementation("io.github.roman-n1.mothlight:mothlight-android:1.0.0-beta.1")
 ```
@@ -20,7 +21,10 @@ debugImplementation("io.github.roman-n1.mothlight:mothlight-android:1.0.0-beta.1
 ```kotlin
 import io.github.mothlight.Mothlight
 import io.github.mothlight.okhttp.MothlightInterceptor
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
 
+// In src/debug:
 val mothlight = Mothlight().apply { setEnabled(true) }
 val client = OkHttpClient.Builder()
     .addInterceptor(MothlightInterceptor(mothlight.network))
@@ -33,8 +37,14 @@ val retrofit = Retrofit.Builder()
 
 Use an **application interceptor** (`addInterceptor`). It records the logical call;
 individual redirects/retries are not presented as separate network attempts.
-Existing Retrofit converters and call adapters remain unchanged. The adapter is
-built against OkHttp 4.12; the sample and integration test use Retrofit 3.0.
+Existing Retrofit converters and call adapters remain unchanged. The Mothlight
+adapter declares OkHttp **5.5.1**; **4.12** is the baseline declared by
+[Retrofit 3.0.0](https://github.com/square/retrofit/releases/tag/3.0.0). To see
+which version your app actually resolves, run:
+
+```shell
+./gradlew :app:dependencyInsight --configuration debugRuntimeClasspath --dependency com.squareup.okhttp3:okhttp
+```
 
 The caller receives its original response body. Request bodies are deliberately
 not read or serialized again, including one-shot and duplex uploads. Optional
