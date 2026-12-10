@@ -2,11 +2,48 @@ package io.github.mothlight.ktor
 
 import io.github.mothlight.CapturedBody
 import io.github.mothlight.Mothlight
+import io.github.mothlight.WebSocketCloseReport
 import io.github.mothlight.WebSocketFrameKind
+import io.github.mothlight.WebSocketHandlerState
+import io.github.mothlight.WebSocketSessionCapture
 import io.ktor.util.date.getTimeMillis
+import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.FrameType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
+
+/**
+ * Observe an already opened default Ktor session while running the original handler.
+ * This never establishes, closes or reads the connection and never awaits its close reason.
+ * The reported close code and the host handler's outcome are independent observations.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+suspend fun <T : Any> DefaultWebSocketSession.withMothlightWebSocketSession(
+    mothlight: Mothlight,
+    label: String,
+    block: suspend WebSocketSessionCapture.() -> T,
+): T {
+    val capture = mothlight.webSockets.beginSession(label, getTimeMillis())
+    if (capture.initiallyRecorded) {
+        val reported = closeReason
+        reported.invokeOnCompletion { cause ->
+            val evidence = if (cause is Throwable) WebSocketCloseReport.Unavailable
+                else reported.getCompleted()?.let { WebSocketCloseReport.Reported(it.code.toInt()) } ?: WebSocketCloseReport.Unavailable
+            capture.reportClose(evidence)
+        }
+    }
+    return try {
+        capture.block().also { capture.finishHandler(WebSocketHandlerState.Returned) }
+    } catch (cancelled: CancellationException) {
+        capture.finishHandler(WebSocketHandlerState.Cancelled)
+        throw cancelled
+    } catch (failure: Throwable) {
+        capture.finishHandler(WebSocketHandlerState.Failed)
+        throw failure
+    }
+}
 
 /**
  * Receives exactly one frame from the app's original channel and returns it unchanged.
@@ -18,30 +55,46 @@ suspend fun ReceiveChannel<Frame>.receiveWithMothlight(
     captureJsonPreview: Boolean = false,
 ): Frame = receive().also { mothlight.recordIncomingFrame(session, it, captureJsonPreview) }
 
+/** Same receive operation, with an explicit capture handle for connection attribution. */
+suspend fun ReceiveChannel<Frame>.receiveWithMothlight(
+    session: WebSocketSessionCapture,
+    captureJsonPreview: Boolean = false,
+): Frame = receive().also { session.recordIncomingFrame(it, captureJsonPreview) }
+
 /**
  * Alternative for an existing `for (frame in incoming)` loop. Record once after delivery;
  * do not combine it with [receiveWithMothlight] for the same frame.
  */
 fun Mothlight.recordIncomingFrame(session: String, frame: Frame, captureJsonPreview: Boolean = false) {
     if (!enabled.value) return
-    val observedAtMillis = getTimeMillis()
-    val kind = when (frame.frameType) {
-        FrameType.TEXT -> WebSocketFrameKind.Text
-        FrameType.BINARY -> WebSocketFrameKind.Binary
-        FrameType.CLOSE -> WebSocketFrameKind.Close
-        FrameType.PING -> WebSocketFrameKind.Ping
-        FrameType.PONG -> WebSocketFrameKind.Pong
+    val kind = frame.mothlightKind()
+    webSockets.recordIncoming(session, kind, frame.data.size, getTimeMillis(),
+        frame.mothlightPreview(kind, captureJsonPreview && webSockets.captureJsonPreviews, webSockets.previewLimitBytes))
+}
+
+/** Record one host-delivered frame on this connection only. Incoming frames are not consumed here. */
+fun WebSocketSessionCapture.recordIncomingFrame(frame: Frame, captureJsonPreview: Boolean = false) {
+    if (!initiallyRecorded) return
+    val kind = frame.mothlightKind()
+    recordIncoming(kind, frame.data.size, getTimeMillis(),
+        frame.mothlightPreview(kind, captureJsonPreview && captureJsonPreviews, previewLimitBytes))
+}
+
+private fun Frame.mothlightKind() = when (frameType) {
+    FrameType.TEXT -> WebSocketFrameKind.Text
+    FrameType.BINARY -> WebSocketFrameKind.Binary
+    FrameType.CLOSE -> WebSocketFrameKind.Close
+    FrameType.PING -> WebSocketFrameKind.Ping
+    FrameType.PONG -> WebSocketFrameKind.Pong
+}
+
+private fun Frame.mothlightPreview(kind: WebSocketFrameKind, enabled: Boolean, limit: Int): CapturedBody = when {
+    !enabled || kind != WebSocketFrameKind.Text -> CapturedBody.NotCaptured
+    data.size > limit -> CapturedBody.TooLarge
+    !fin -> CapturedBody.NotCaptured
+    else -> {
+        // Parse only opt-in, complete, bounded text; malformed bytes still reach the host.
+        try { CapturedBody.Text(data.decodeToString(throwOnInvalidSequence = true)) }
+        catch (_: CharacterCodingException) { CapturedBody.NotJson }
     }
-    val size = frame.data.size
-    val preview = when {
-        !captureJsonPreview || !webSockets.captureJsonPreviews || kind != WebSocketFrameKind.Text -> CapturedBody.NotCaptured
-        size > webSockets.previewLimitBytes -> CapturedBody.TooLarge
-        !frame.fin -> CapturedBody.NotCaptured
-        else -> {
-            // Parse only opt-in, complete, bounded text; malformed bytes still reach the host.
-            try { CapturedBody.Text(frame.data.decodeToString(throwOnInvalidSequence = true)) }
-            catch (_: CharacterCodingException) { CapturedBody.NotJson }
-        }
-    }
-    webSockets.recordIncoming(session, kind, size, observedAtMillis, preview)
 }

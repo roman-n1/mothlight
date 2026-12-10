@@ -14,6 +14,27 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MothlightKtorTest {
+    @Test fun onlyExplicitlyLinkedRequestAppearsInIncident() = runTest {
+        val mothlight = Mothlight().apply { setEnabled(true) }
+        val timeline = OperationTimeline()
+        val case = timeline.begin("synthetic run")
+        val incidents = IncidentRecorder(timeline, mothlight)
+        val client = HttpClient(MockEngine { request ->
+            respond("unchanged", if (request.url.encodedPath == "/linked") HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK)
+        }) { installMothlight(mothlight.network) }
+        try {
+            assertEquals("unchanged", client.get("https://example.test/unlinked").bodyAsText())
+            assertEquals("unchanged", client.get("https://example.test/linked") {
+                linkMothlightIncident(incidents, case)
+            }.bodyAsText())
+            case.fail()
+            assertEquals(2, mothlight.network.transactions.value.size)
+            val reviewed = assertIs<IncidentPreview.Ready>(incidents.preview(case.id)).json
+            assertContains(reviewed, "\"statusCode\": 503")
+            assertFalse("\"statusCode\": 200" in reviewed || "example.test" in reviewed)
+        } finally { client.close() }
+    }
+
     @Test fun responseIsUnchangedAndCapturedSecretsAreMasked() = runTest {
         val inspector = NetworkInspector(redactor = Redactor(captureJsonBodies = true))
         inspector.setEnabled(true)

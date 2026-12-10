@@ -1,4 +1,4 @@
-# Crash screen and Desktop supervision
+# Crash screen, Desktop supervision and Android exit history
 
 The optional `mothlight-crash` module is independent of the main Mothlight panel
 and does nothing until the host calls it. Its Compose screen can show a report
@@ -61,6 +61,36 @@ with an app-owned child and explicit argument tokens. Pass the resulting
 outlives the child. A nonzero status is evidence of process exit, not of the
 failure's cause. The function owns one child; cancelling it terminates only
 that child. The demo discards child output and does not use the network.
+
+## Android 11+: previous process exit
+
+In a **new, running app process**, optionally call the suspending
+`consumePreviousAndroidProcessExit(context)` once from a startup effect or
+another explicit host action. The function performs I/O off the main thread.
+
+```kotlin
+when (val exit = consumePreviousAndroidProcessExit(context)) {
+    is AndroidProcessExitOutcome.Observed -> showCrashReport(exit.report)
+    AndroidProcessExitOutcome.NoMatch -> Unit
+    AndroidProcessExitOutcome.Unavailable -> Unit
+}
+```
+
+Pass the observed report to `MothlightCrashScreen` if appropriate. It uses
+Android's bounded history: the newest record for this exact app process name
+and UID among at most 32 entries, within the last 24 hours. An observed category
+is Android's recorded reason (managed/native crash, ANR, low memory, or excessive
+resource usage), not a root-cause diagnosis. A newer non-reportable exit never
+reopens an older failure. No match can also mean no record is retained or that
+the record has already been consumed. Older Android versions and read/storage
+failures return Unavailable instead.
+
+A successful lookup claims the record before returning it by storing a timestamp
+in app-private, non-backed-up storage. This prevents repeated consumption across
+normal relaunches. It is at most once: if the app stops before rendering, the
+screen may never be shown. No system descriptions, traces, state summaries,
+process identifiers, or logs are included. This is not a crash handler, does not
+automatically launch UI, and cannot interact with an already-dead process.
 
 ## Metadata, sharing and platform boundaries
 

@@ -20,12 +20,22 @@ fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "Лист · Mothlight demo",
         state = rememberWindowState(width = 1240.dp, height = 900.dp)) {
         var dark by remember { mutableStateOf(false) }
-        DemoTheme(dark) { ReaderApp(dark, { dark = !dark }, ownerFrame = window) }
+        val lab = remember { if (System.getenv("MOTHLIGHT_REFRESH_LAB") == "1") ReaderRefreshLab() else null }
+        DemoTheme(dark) {
+            if (lab == null) ReaderApp(dark, { dark = !dark }, ownerFrame = window)
+            else ReaderApp(dark, { dark = !dark }, demo = lab.demo, ownerFrame = window, armRefreshFault = lab::armFault)
+        }
     }
 }
 
 @Composable
-internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession = remember { DemoSession() }, ownerFrame: Frame? = null) {
+internal fun ReaderApp(
+    dark: Boolean,
+    toggleTheme: () -> Unit,
+    demo: DemoSession = remember { DemoSession() },
+    ownerFrame: Frame? = null,
+    armRefreshFault: (() -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val panelState = remember { MothlightPanelState() }
     val dockState = remember { MothlightDockState() }
@@ -42,10 +52,13 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
     DisposableEffect(demo) { onDispose { demo.close() } }
     LaunchedEffect(demo) { demo.firstFrame(); demo.initialize() }
     val exportTitle = stringResource(Res.string.saved_log_export_title)
-    val tools = remember(demo, ownerFrame, exportTitle) {
+    val reportOpenTitle = stringResource(Res.string.report_open_file)
+    val tools = remember(demo, ownerFrame, exportTitle, reportOpenTitle) {
         mothlightTools(demo.mothlight) {
+            tool(reportViewerTool({ openDesktopReport(ownerFrame, reportOpenTitle) }))
             tool(databaseTool(demo.databaseSource))
             tool(roomSubscriptionsTool(demo.mothlight))
+            tool(operationTimelineTool(demo.operationTimeline))
             tool(savedLogsTool(demo.mothlight, demo.savedLogs, System::currentTimeMillis, { report, json ->
                 exportDesktopSavedLogs(ownerFrame, exportTitle, report, json)
             }))
@@ -62,6 +75,17 @@ internal fun ReaderApp(dark: Boolean, toggleTheme: () -> Unit, demo: DemoSession
                 TextButton(onClick = toggleTheme) { Text(stringResource(if (dark) Res.string.light_theme else Res.string.dark_theme)) }
                 OutlinedButton(modifier = Modifier.testTag("debug-toggle"), onClick = { panelVisible = !panelVisible }) {
                     Text(stringResource(if (panelVisible) Res.string.hide_debug else Res.string.open_debug))
+                }
+            }
+            if (armRefreshFault != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(Res.string.refresh_lab_title), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    OutlinedButton(
+                        modifier = Modifier.testTag("leaf-refresh-fault"),
+                        enabled = ready && !busy,
+                        onClick = { scope.launch { armRefreshFault(); demo.refresh() } },
+                    ) { Text(stringResource(Res.string.refresh_lab_fail)) }
                 }
             }
             HorizontalDivider()

@@ -37,4 +37,7 @@
     <string name="article_error">Could not load the full article. Please try again.</string>
     <string name="article_cached">Could not refresh the article. Showing the saved full text.</string>
     <string name="saved_log_export_title">Save log report</string>
+    <string name="refresh_lab_title">Refresh lab · isolated fixture data</string>
+    <string name="refresh_lab_fail">Break refresh</string>
+    <string name="report_open_file">Open Mothlight report</string>
 </resources>
