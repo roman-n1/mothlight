@@ -290,4 +290,19 @@
     <string name="operation_compare_first">First visible difference in the successful run’s order</string>
     <string name="operation_compare_baseline_step">Successful run: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Failed run: %1$s · %2$s</string>
+    <string name="local_settings_title">Local settings</string>
+    <string name="local_settings_find">Find settings by key</string>
+    <string name="local_settings_refresh">Refresh</string>
+    <string name="local_settings_unavailable">Could not read this settings store.</string>
+    <string name="local_settings_omitted">Entries not shown: %1$s</string>
+    <string name="local_settings_empty">No saved settings in this store.</string>
+    <string name="local_settings_no_matches">No matching visible keys.</string>
+    <string name="local_settings_bool">Boolean</string>
+    <string name="local_settings_integer">Integer</string>
+    <string name="local_settings_decimal">Decimal</string>
+    <string name="local_settings_text">Text</string>
+    <string name="local_settings_collection">Collection</string>
+    <string name="local_settings_other">Other</string>
+    <string name="local_settings_hidden">Value hidden</string>
+    <string name="local_settings_row_value">%1$s · %2$s</string>
 </resources>
