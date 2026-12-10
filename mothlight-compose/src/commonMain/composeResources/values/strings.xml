@@ -290,4 +290,7 @@
     <string name="operation_compare_first">First visible difference in the successful run’s order</string>
     <string name="operation_compare_baseline_step">Successful run: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Failed run: %1$s · %2$s</string>
+    <string name="incident_title">Incident reports</string>
+    <string name="incident_hint">Choose an operation to review explicitly linked HTTP, SQL and log metadata. No payloads or labels are included.</string>
+    <string name="incident_review">Review incident report</string>
 </resources>

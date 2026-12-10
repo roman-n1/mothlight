@@ -2,6 +2,8 @@ package io.github.mothlight.ktor
 
 import io.github.mothlight.NetworkInspector
 import io.github.mothlight.CapturedBody
+import io.github.mothlight.IncidentRecorder
+import io.github.mothlight.OperationHandle
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.api.Send
 import io.ktor.client.plugins.api.createClientPlugin
@@ -37,6 +39,9 @@ fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
                 now = getTimeMillis(),
             )
             request.attributes.put(TransactionIdKey, id)
+            request.attributes.getOrNull(IncidentLinkKey)?.let {
+                it.recorder.linkHttp(it.operation, inspector, id)
+            }
             try {
                 val call = proceed(request)
                 inspector.recordSuccess(id, call.response.status.value,
@@ -68,6 +73,13 @@ fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) {
         }
     }
 }
+/** Opt in for this request only; never infers an operation from an endpoint or timing. */
+fun HttpRequestBuilder.linkMothlightIncident(recorder: IncidentRecorder, operation: OperationHandle) {
+    attributes.put(IncidentLinkKey, IncidentLink(recorder, operation))
+}
+
+private data class IncidentLink(val recorder: IncidentRecorder, val operation: OperationHandle)
+private val IncidentLinkKey = AttributeKey<IncidentLink>("Mothlight.incidentLink")
 private val TransactionIdKey = AttributeKey<String>("Mothlight.transactionId")
 private fun extractBody(request: HttpRequestBuilder): CapturedBody = when (val body = request.body) {
     // TextContent is already materialized; arbitrary bytes() implementations may be one-shot.

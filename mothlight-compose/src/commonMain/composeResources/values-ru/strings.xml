@@ -290,4 +290,7 @@
     <string name="operation_compare_first">Первое видимое расхождение в порядке успешного запуска</string>
     <string name="operation_compare_baseline_step">Успешный запуск: %1$s · %2$s</string>
     <string name="operation_compare_failed_step">Сбойный запуск: %1$s · %2$s</string>
+    <string name="incident_title">Отчёты об инцидентах</string>
+    <string name="incident_hint">Выберите операцию, чтобы увидеть связанные с ней метаданные HTTP, SQL и логов. Содержимое и подписи не включаются.</string>
+    <string name="incident_review">Просмотр отчёта об инциденте</string>
 </resources>

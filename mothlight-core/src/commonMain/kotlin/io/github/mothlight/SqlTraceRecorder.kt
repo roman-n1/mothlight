@@ -17,7 +17,12 @@ class SqlTraceRecorder(private val capacity: Int = 200, private val queryCapacit
     private val sequence = MutableStateFlow(0L)
     private val state = MutableStateFlow(SqlTraceSnapshot())
     val snapshot = state.asStateFlow()
-    fun record(sql: String, startedAtMillis: Long, durationMillis: Long, outcome: SqlOutcome = SqlOutcome.Succeeded) {
+    fun record(sql: String, startedAtMillis: Long, durationMillis: Long, outcome: SqlOutcome = SqlOutcome.Succeeded) =
+        recordWithId(sql, startedAtMillis, durationMillis, outcome) { }
+
+    internal fun recordWithId(
+        sql: String, startedAtMillis: Long, durationMillis: Long, outcome: SqlOutcome, onRecorded: (Long) -> Unit,
+    ) {
         if (!enabled() || sql.startsWith(PANEL_MARKER)) return
         val template = sql.take(4096)
         val duration = durationMillis.coerceAtLeast(0)
@@ -33,6 +38,7 @@ class SqlTraceRecorder(private val capacity: Int = 200, private val queryCapacit
             SqlTraceSnapshot((current.events + event).takeLast(capacity),
                 (current.queries.filterNot { it.sql == template } + stat).takeLast(queryCapacity))
         }
+        onRecorded(event.id)
     }
     fun record(sql: String, startedAtMillis: Long, durationMillis: Long, errorType: String) =
         record(sql, startedAtMillis, durationMillis, SqlOutcome.Failed(errorType))
