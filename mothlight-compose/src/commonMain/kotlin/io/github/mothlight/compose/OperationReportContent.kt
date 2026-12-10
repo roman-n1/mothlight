@@ -17,29 +17,33 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.mothlight.OperationReportLabels
 import io.github.mothlight.OperationSnapshot
+import io.github.mothlight.OperationStepKey
+import io.github.mothlight.ReportWorkflow
+import io.github.mothlight.exportComparableReport
 import io.github.mothlight.compose.resources.*
 import io.github.mothlight.exportReport
 import org.jetbrains.compose.resources.stringResource
 
 private sealed interface OperationReportDestination {
     data object Closed : OperationReportDestination
-    data class Preview(val snapshot: OperationSnapshot) : OperationReportDestination
+    data class Preview(val snapshot: OperationSnapshot, val workflow: ReportWorkflow) : OperationReportDestination
 }
 
 @Composable
 internal fun OperationReportButton(
     operation: OperationSnapshot,
     onShare: (String) -> Unit,
+    workflowFor: (OperationSnapshot) -> ReportWorkflow,
     canShare: () -> Boolean,
 ) {
     var destination by remember(operation.id) { mutableStateOf<OperationReportDestination>(OperationReportDestination.Closed) }
     TextButton(
-        onClick = { destination = OperationReportDestination.Preview(operation) },
+        onClick = { destination = OperationReportDestination.Preview(operation, workflowFor(operation)) },
         modifier = Modifier.testTag("operation-report-open"),
     ) { Text(stringResource(Res.string.operation_report_preview)) }
     when (val current = destination) {
         OperationReportDestination.Closed -> Unit
-        is OperationReportDestination.Preview -> OperationReportDialog(current.snapshot, onShare, canShare) {
+        is OperationReportDestination.Preview -> OperationReportDialog(current.snapshot, current.workflow, onShare, canShare) {
             destination = OperationReportDestination.Closed
         }
     }
@@ -48,13 +52,19 @@ internal fun OperationReportButton(
 @Composable
 private fun OperationReportDialog(
     snapshot: OperationSnapshot,
+    workflow: ReportWorkflow,
     onShare: (String) -> Unit,
     canShare: () -> Boolean,
     onDismiss: () -> Unit,
 ) {
     var labels by remember(snapshot) { mutableStateOf(OperationReportLabels.Omit) }
     var shareFailed by remember(snapshot) { mutableStateOf(false) }
-    val exported = remember(snapshot, labels) { snapshot.exportReport(labels) }
+    var comparable by remember(snapshot) { mutableStateOf(false) }
+    val supportsComparison = workflow is ReportWorkflow.Key && snapshot.steps.any { it.key is OperationStepKey.Checkpoint }
+    val exported = remember(snapshot, workflow, labels, comparable) {
+        if (comparable && workflow is ReportWorkflow.Key) snapshot.exportComparableReport(workflow)
+        else snapshot.exportReport(labels)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.operation_report_preview)) },
@@ -63,11 +73,20 @@ private fun OperationReportDialog(
                 Text(stringResource(Res.string.operation_report_hint), style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = labels == OperationReportLabels.Include,
+                        checked = !comparable && labels == OperationReportLabels.Include,
+                        enabled = !comparable,
                         onCheckedChange = { labels = if (it) OperationReportLabels.Include else OperationReportLabels.Omit },
                         modifier = Modifier.testTag("operation-report-labels"),
                     )
                     Text(stringResource(Res.string.operation_report_labels), style = MaterialTheme.typography.bodySmall)
+                }
+                if (supportsComparison) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = comparable,
+                        onCheckedChange = { comparable = it },
+                        modifier = Modifier.testTag("operation-report-comparable"),
+                    )
+                    Text(stringResource(Res.string.report_compare_export_toggle), style = MaterialTheme.typography.bodySmall)
                 }
                 if (shareFailed) Text(stringResource(Res.string.operation_report_share_failed), color = MaterialTheme.colorScheme.error)
                 SelectionContainer {

@@ -29,9 +29,23 @@ fun operationTimelineTool(
     id: String = "operations",
 ): MothlightTool = operationTool(timeline, id, OperationSharing.Host(onShare))
 
+/**
+ * Enables a comparison export only for operations the host classifies explicitly.
+ * The person still chooses whether to include the static identifiers.
+ */
+fun comparableOperationTimelineTool(
+    timeline: OperationTimeline,
+    workflowFor: (OperationSnapshot) -> ReportWorkflow,
+    onShare: (String) -> Unit,
+    id: String = "operations",
+): MothlightTool = operationTool(timeline, id, OperationSharing.Host(onShare, workflowFor))
+
 private sealed interface OperationSharing {
     data object Unavailable : OperationSharing
-    data class Host(val share: (String) -> Unit) : OperationSharing
+    data class Host(
+        val share: (String) -> Unit,
+        val workflowFor: (OperationSnapshot) -> ReportWorkflow = { ReportWorkflow.Unspecified },
+    ) : OperationSharing
 }
 
 private fun operationTool(timeline: OperationTimeline, id: String, sharing: OperationSharing): MothlightTool =
@@ -257,7 +271,7 @@ private fun OperationDetails(
             }
         }
         if (sharing is OperationSharing.Host) {
-            OperationReportButton(operation, sharing.share) {
+            OperationReportButton(operation, sharing.share, sharing.workflowFor) {
                 timeline.operations.value.any { it.id == operation.id }
             }
         }
