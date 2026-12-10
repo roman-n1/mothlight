@@ -198,9 +198,10 @@
     <string name="database_no_matches">Таблицы не найдены.</string>
     <string name="database_close">Закрыть</string>
     <string name="database_range">Строки %1$s–%2$s из %3$s</string>
-    <string name="database_untracked">Живое обновление · строки нельзя сопоставить</string>
-    <string name="database_live">В реальном времени · текущая страница</string>
+    <string name="database_row_matching_unavailable">Текущая страница · сопоставление строк недоступно</string>
+    <string name="database_row_matching_by_key">Текущая страница · строки сопоставляются по первичному ключу</string>
     <string name="database_changes">Изменения (%1$s)</string>
+    <string name="database_refresh_page">Обновить текущую страницу</string>
     <string name="database_no_rows">На этой странице нет строк.</string>
     <string name="database_row_detail">Значения строки</string>
     <string name="database_change_scope">Последние изменения на странице. Строки могут появиться или уйти при сдвиге границ страницы.</string>
