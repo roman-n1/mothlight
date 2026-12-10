@@ -16,6 +16,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class MothlightWebSocketsTest {
+    // A custom field makes this fixture ineligible for JVM coroutine stack-trace copying.
+    private class TestSendFailure(val marker: Int) : IllegalStateException("test closure")
     @Test fun sameFramesAreDeliveredOnceInOrderAndHistoryIsBounded() = runTest {
         val mothlight = Mothlight(capacity = 2)
         val incoming = Channel<Frame>(Channel.UNLIMITED)
@@ -131,9 +133,9 @@ class MothlightWebSocketsTest {
         val session = trace.beginSession("chat", 1)
         val frame = Frame.Text("message")
         val closed = Channel<Frame>()
-        val failure = IllegalStateException("test closure")
+        val failure = TestSendFailure(41)
         closed.close(failure)
-        assertSame(failure, assertFailsWith<IllegalStateException> { closed.sendWithMothlight(frame, session) })
+        assertSame(failure, assertFailsWith<TestSendFailure> { closed.sendWithMothlight(frame, session) })
 
         val rendezvous = Channel<Frame>()
         var sawCancellation = false
