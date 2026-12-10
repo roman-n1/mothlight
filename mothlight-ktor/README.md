@@ -29,6 +29,8 @@ val client = HttpClient {
 Enable recording, make a request, then open **HTTP** in the panel. Keep your
 normal client lifecycle. Payloads are omitted by default. To inspect an
 existing WebSocket handler, opt in to its lifecycle or observe its existing
-incoming reads without adding a second reader.
+incoming reads without adding a second reader. Use `sendWithMothlight(frame, capture)`
+in place of an existing send to observe its normal return, without retaining its
+payload or claiming delivery.
 
 **More:** [HTTP data capture and comparison](../docs/http-inspector.md) · [Ktor WebSocket sessions and frames](../docs/websocket.md).

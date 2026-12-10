@@ -21,22 +21,27 @@ fun webSocketTool(mothlight: Mothlight, id: String = "websocket"): MothlightTool
         WebSocketContent(mothlight, modifier)
     }
 
+private enum class WebSocketPane { Incoming, Outgoing, Sessions }
+
 @Composable
 private fun WebSocketContent(mothlight: Mothlight, modifier: Modifier) {
     val snapshot by mothlight.webSockets.snapshot.collectAsState()
     var selected by remember { mutableLongStateOf(0L) }
-    var showSessions by remember { mutableStateOf(false) }
+    var pane by remember { mutableStateOf(WebSocketPane.Incoming) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.websocket_hint), style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showSessions, onClick = { showSessions = false },
+            FilterChip(selected = pane == WebSocketPane.Incoming, onClick = { pane = WebSocketPane.Incoming },
                 modifier = Modifier.testTag("websocket-show-frames"),
                 label = { Text(stringResource(Res.string.websocket_frames_tab)) })
-            FilterChip(selected = showSessions, onClick = { showSessions = true },
+            FilterChip(selected = pane == WebSocketPane.Outgoing, onClick = { pane = WebSocketPane.Outgoing },
+                modifier = Modifier.testTag("websocket-show-outgoing"),
+                label = { Text(stringResource(Res.string.websocket_outgoing_tab)) })
+            FilterChip(selected = pane == WebSocketPane.Sessions, onClick = { pane = WebSocketPane.Sessions },
                 modifier = Modifier.testTag("websocket-show-sessions"),
                 label = { Text(stringResource(Res.string.websocket_sessions_tab, snapshot.sessions.size.toString())) })
         }
-        if (showSessions) {
+        if (pane == WebSocketPane.Sessions) {
             if (snapshot.sessions.isEmpty()) Text(stringResource(Res.string.websocket_no_sessions))
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("websocket-sessions")) {
                 items(snapshot.sessions.asReversed(), key = { it.id }) { session ->
@@ -44,6 +49,8 @@ private fun WebSocketContent(mothlight: Mothlight, modifier: Modifier) {
                     HorizontalDivider()
                 }
             }
+        } else if (pane == WebSocketPane.Outgoing) {
+            WebSocketOutgoing(mothlight, Modifier.weight(1f).fillMaxWidth())
         } else {
             if (snapshot.frames.isEmpty()) Text(stringResource(Res.string.websocket_empty))
             LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("websocket-frames")) {
@@ -77,6 +84,28 @@ private fun WebSocketContent(mothlight: Mothlight, modifier: Modifier) {
                     }
                     HorizontalDivider()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebSocketOutgoing(mothlight: Mothlight, modifier: Modifier) {
+    val outgoing by mothlight.webSockets.outgoing.collectAsState()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(Res.string.websocket_outgoing_hint), style = MaterialTheme.typography.bodySmall)
+        if (outgoing.isEmpty()) Text(stringResource(Res.string.websocket_outgoing_empty))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("websocket-outgoing")) {
+            items(outgoing.asReversed(), key = { it.sequence }) { frame ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val label = frame.session.ifBlank { stringResource(Res.string.websocket_unnamed_session) }
+                    Text(stringResource(Res.string.websocket_session_heading, frame.sessionId.toString(), label),
+                        Modifier.testTag("websocket-outgoing-${frame.sequence}"), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.websocket_frame_summary, frame.sequence.toString(),
+                        stringResource(frame.kind.label()), frame.sizeBytes.toString()), style = MaterialTheme.typography.bodyMedium)
+                    Text(Instant.fromEpochMilliseconds(frame.timestampMillis).toString(), style = MaterialTheme.typography.labelMedium)
+                }
+                HorizontalDivider()
             }
         }
     }

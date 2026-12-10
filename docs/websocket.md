@@ -1,7 +1,7 @@
-# Inspect incoming Ktor WebSocket frames
+# Inspect Ktor WebSocket activity
 
 Attach the recorder to the reads your app already performs. Mothlight does not open
-a socket, install a second reader, send or replay frames, or alter the frame
+a socket, install a second reader, send frames on its own, replay frames, or alter the frame
 returned to your application. Keep one `Mothlight` per application graph and use
 static, non-sensitive session labels to identify the connections in the panel.
 
@@ -36,8 +36,8 @@ val tools = mothlightTools(mothlight) {
 
 The WebSocket tab shows a bounded list of incoming frames delivered to the app,
 with observed sequence, timestamp, kind, session label and data size (without
-protocol overhead). It does not show outbound traffic or protocol frames Ktor
-handles internally, and is not a TCP or Socket.IO inspector. Recording follows
+protocol overhead). It does not show protocol frames Ktor handles internally,
+and is not a TCP or Socket.IO inspector. Recording follows
 the panel's existing recording switch. Closing the panel does not close
 the host's connection.
 
@@ -88,8 +88,36 @@ closed. If the result has not arrived or has no code, the panel says so.
 Failed handshakes never enter the handler and are not represented. Only the
 numeric code is retained; not the close text, endpoint or exception message.
 
-Session and frame histories are bounded separately. Clearing discards both.
+Session, incoming and outgoing histories are bounded separately. Clearing discards all three.
 Pausing interrupts incomplete observations; resuming does not recreate a
 session that started before the pause or during it. Late events from an
 interrupted session do not enter the resumed recording. This affects the
 inspector only, not the underlying socket or the host handler.
+
+## Observe an existing outgoing send
+
+Inside a session observation, use `connection.sendWithMothlight(frame, capture)`
+in place of `connection.send(frame)`. If you already call `outgoing.send(frame)`,
+use `outgoing.sendWithMothlight(frame, capture)` instead. Use just one wrapper per
+send. Both helpers delegate once to the original API.
+
+```kotlin
+import io.github.mothlight.ktor.sendWithMothlight
+import io.github.mothlight.ktor.withMothlightWebSocketSession
+import io.ktor.websocket.Frame
+
+client.webSocket(urlString = endpoint) {
+    val connection = this
+    withMothlightWebSocketSession(mothlight, "chat") {
+        connection.sendWithMothlight(Frame.Text("hello"), this)
+        // Keep the host's existing receive path here.
+    }
+}
+```
+
+Open **Outgoing** to see text or binary sends whose local call returned normally:
+session ID, label, size, kind and observation time. No outgoing payload is read
+or retained. The separate feed does not evict incoming frames. Cancelled or
+failed calls add no row; absence of a row is not evidence that the peer did
+not receive the data. A normal [Ktor send return](https://github.com/ktorio/ktor/blob/3.6.1/ktor-shared/ktor-websockets/common/src/io/ktor/websocket/WebSocketSession.kt)
+does not prove delivery, and the helper never flushes or retries.

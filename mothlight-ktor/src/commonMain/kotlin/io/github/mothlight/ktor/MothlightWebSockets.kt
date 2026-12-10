@@ -10,9 +10,11 @@ import io.ktor.util.date.getTimeMillis
 import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.FrameType
+import io.ktor.websocket.WebSocketSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 
 /**
  * Observe an already opened default Ktor session while running the original handler.
@@ -78,6 +80,27 @@ fun WebSocketSessionCapture.recordIncomingFrame(frame: Frame, captureJsonPreview
     val kind = frame.mothlightKind()
     recordIncoming(kind, frame.data.size, getTimeMillis(),
         frame.mothlightPreview(kind, captureJsonPreview && captureJsonPreviews, previewLimitBytes))
+}
+
+/** Use in place of session.send(frame). Does not flush, retry or acknowledge delivery. */
+suspend fun WebSocketSession.sendWithMothlight(frame: Frame, session: WebSocketSessionCapture) {
+    send(frame)
+    session.observeSendReturn(frame)
+}
+
+/** Use in place of channel.send(frame). Failed or cancelled calls do not create a return observation. */
+suspend fun SendChannel<Frame>.sendWithMothlight(frame: Frame, session: WebSocketSessionCapture) {
+    send(frame)
+    session.observeSendReturn(frame)
+}
+
+private fun WebSocketSessionCapture.observeSendReturn(frame: Frame) {
+    if (!initiallyRecorded) return
+    try {
+        recordOutgoingSendReturn(frame.mothlightKind(), frame.data.size, getTimeMillis())
+    } catch (_: Exception) {
+        // A recorder failure must not turn a normally returning host send into an error.
+    }
 }
 
 private fun Frame.mothlightKind() = when (frameType) {

@@ -50,6 +50,10 @@ class WebSocketSessionCapture internal constructor(
         preview: CapturedBody = CapturedBody.NotCaptured,
     ) = trace.recordScopedFrame(this, kind, sizeBytes, timestampMillis, preview)
 
+    /** Record a normally returning, host-instrumented data send, not a delivery receipt. */
+    fun recordOutgoingSendReturn(kind: WebSocketFrameKind, sizeBytes: Int, timestampMillis: Long) =
+        trace.recordOutgoingSendReturn(this, kind, sizeBytes, timestampMillis)
+
     fun reportClose(report: WebSocketCloseReport) = trace.updateSession(this) {
         if (it.close == WebSocketCloseReport.NotObserved) it.copy(close = report) else it
     }

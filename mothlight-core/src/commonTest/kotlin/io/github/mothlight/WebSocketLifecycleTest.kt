@@ -56,4 +56,26 @@ class WebSocketLifecycleTest {
         assertEquals(WebSocketFrameSession.Untracked, snapshot.sessionForFrame(1))
         assertEquals(WebSocketFrameSession.Tracked(2), snapshot.sessionForFrame(2))
     }
+
+    @Test fun outgoingIsIndependentlyBoundedAndClearedWithoutReusingAnObservationId() {
+        val trace = WebSocketTrace(capacity = 1)
+        val session = trace.beginSession("chat", 1)
+        session.recordIncoming(WebSocketFrameKind.Text, 4, 2)
+        session.recordOutgoingSendReturn(WebSocketFrameKind.Text, 5, 3)
+        session.recordOutgoingSendReturn(WebSocketFrameKind.Binary, 9, 4)
+        session.recordOutgoingSendReturn(WebSocketFrameKind.Close, 3, 5)
+        assertEquals(1L, trace.frames.value.single().sequence)
+        assertEquals(
+            OutgoingWebSocketSendReturn(2, 1, "chat", WebSocketFrameKind.Binary, 9, 4),
+            trace.outgoing.value.single(),
+        )
+
+        trace.clear()
+        assertTrue(trace.outgoing.value.isEmpty())
+        session.recordOutgoingSendReturn(WebSocketFrameKind.Text, 7, 6)
+        assertTrue(trace.outgoing.value.isEmpty())
+        trace.beginSession("chat", 7).recordOutgoingSendReturn(WebSocketFrameKind.Text, 8, 8)
+        assertEquals(3L, trace.outgoing.value.single().sequence)
+        assertEquals(2L, trace.outgoing.value.single().sessionId)
+    }
 }
