@@ -139,6 +139,15 @@ the full catalog. All responses come from fixtures and Room uses a new temporary
 database per window, removed on normal close. The default launch uses the live DEV
 API and the usual database, with no fault button.
 
+**Share the failure for offline comparison.** In the lab's **Operations** tab,
+open a successful refresh, choose **Review operation report**, enable **Include workflow and checkpoint IDs
+for comparison**, then choose **Share reviewed report** and save a new JSON file. Do the same
+for the failed refresh; choose a different name so the baseline stays intact.
+In **Open report**, open the successful file first, then choose **Compare with another
+file** and open the failed one. The first changed checkpoint is
+`refresh.webdev.decode`. Reports contain outcomes and static comparison identifiers,
+not HTTP bodies or feed data. Saving is explicit and local; nothing is sent.
+
 The Android sample still uses a mock transport. Desktop automated tests inject
 MockEngine for deterministic offline checks. To also run the live HTTPS smoke test:
 

@@ -40,4 +40,6 @@
     <string name="refresh_lab_title">Лаборатория обновления · тестовые данные</string>
     <string name="refresh_lab_fail">Сломать обновление</string>
     <string name="report_open_file">Открыть отчёт Mothlight</string>
+    <string name="report_save_file">Сохранить отчёт об операции Mothlight</string>
+    <string name="report_save_failed">Не удалось сохранить отчёт. Выберите новое имя файла и попробуйте ещё раз.</string>
 </resources>
