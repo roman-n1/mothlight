@@ -109,6 +109,59 @@ class DatabaseSchemaUiTest {
         runOnIdle { assertEquals(listOf(0, 50, 50, 50, 50), offsets); assertEquals(2, active) }
     }
 
+    @Test fun openedRowKeepsCapturedNamesAndCellsAcrossPageInvalidation() =
+        runDesktopComposeUiTest(width = 1040, height = 850) {
+            val padding = (6..32).map { "field_$it" }
+            val oldColumns = listOf("id", "title", "state", "note", "api_token") + padding + "last_old"
+            val newColumns = listOf("id", "state", "title", "note", "api_token", "source") + padding + "last_new"
+            val oldCells = listOf(DatabaseCell.Text("7"), DatabaseCell.Text("Draft"), DatabaseCell.Text("queued"),
+                DatabaseCell.SqlNull, DatabaseCell.Text("[REDACTED]")) + padding.map { DatabaseCell.Text("old-$it") } +
+                DatabaseCell.Text("beyond-grid-before")
+            val newCells = listOf(DatabaseCell.Text("7"), DatabaseCell.Text("sent"), DatabaseCell.Text("Final"),
+                DatabaseCell.Text("present"), DatabaseCell.Text("[REDACTED]"), DatabaseCell.Text("local")) +
+                padding.map { DatabaseCell.Text("new-$it") } + DatabaseCell.Text("beyond-grid-after")
+            val revisions = MutableStateFlow(false)
+            val source = object : DatabaseSource {
+                override suspend fun tables() = listOf("items")
+                override suspend fun page(table: String, limit: Int, offset: Int): DatabasePage =
+                    if (revisions.value) DatabasePage(table, newColumns, listOf(newCells), 1, offset, limit)
+                    else DatabasePage(table, oldColumns, listOf(oldCells), 1, offset, limit)
+
+                override fun changes() = revisions.map { Unit }
+            }
+            val tools = MothlightTools(listOf(databaseTool(source)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+            val inDialog = hasAnyAncestor(isDialog())
+            fun checkField(index: Int, name: String, value: String) {
+                val field = hasAnyAncestor(hasTestTag("database-row-field:$index"))
+                onNode(inDialog and field and hasText(name), useUnmergedTree = true).assertIsDisplayed()
+                onNode(inDialog and field and hasText(value), useUnmergedTree = true).assertIsDisplayed()
+            }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            onNodeWithText("Draft").performClick()
+            onNode(inDialog and hasText("Captured row")).assertIsDisplayed()
+            checkField(1, "title", "Draft")
+
+            runOnIdle { revisions.value = true }
+            waitUntilAtLeastOneExists(hasText("Final") and !inDialog, timeoutMillis = 5_000)
+            checkField(1, "title", "Draft")
+            checkField(2, "state", "queued")
+            checkField(3, "note", "NULL")
+            checkField(4, "api_token", "[REDACTED]")
+            onNode(inDialog and hasText("source")).assertDoesNotExist()
+            onNode(inDialog and hasScrollToIndexAction()).performScrollToIndex(32)
+            checkField(32, "last_old", "beyond-grid-before")
+
+            onNode(inDialog and hasText("Close")).performClick()
+            onNodeWithText("Final").performClick()
+            checkField(2, "title", "Final")
+            checkField(1, "state", "sent")
+            checkField(5, "source", "local")
+        }
+
     @Test fun displaysRealIndexAndForeignKeyMetadataOnNarrowDesktop() = runDesktopComposeUiTest(width = 390, height = 780) {
         BundledSQLiteDriver().open(":memory:").use { connection ->
             connection.execSQL("CREATE TABLE parent (a TEXT NOT NULL, b INTEGER NOT NULL, PRIMARY KEY(a, b))")

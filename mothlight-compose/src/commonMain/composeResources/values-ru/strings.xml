@@ -206,7 +206,7 @@
     <string name="database_changes">Изменения (%1$s)</string>
     <string name="database_refresh_page">Обновить текущую страницу</string>
     <string name="database_no_rows">На этой странице нет строк.</string>
-    <string name="database_row_detail">Значения строки</string>
+    <string name="database_row_detail">Снимок строки</string>
     <string name="database_change_scope">Последние изменения на странице. Строки могут появиться или уйти при сдвиге границ страницы.</string>
     <string name="database_no_changes">Изменений строк на этой странице пока нет.</string>
     <string name="database_appeared">Появилась на странице</string>

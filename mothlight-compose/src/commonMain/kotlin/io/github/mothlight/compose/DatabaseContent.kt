@@ -209,7 +209,7 @@ private fun ColumnScope.DatabasePageView(current: PageState.Ready, onOffset: (In
 @Composable
 private fun DatabaseGrid(page: DatabasePage, delta: DatabaseDelta, modifier: Modifier) {
     val nullText = stringResource(Res.string.null_value)
-    var inspected by remember { mutableStateOf(emptyList<DatabaseCell>()) }
+    var inspected by remember { mutableStateOf(emptyList<Pair<String, DatabaseCell>>()) }
     val highlightedColumns = remember(delta) {
         delta.changes.associate { change ->
             change.key to change.after.indices.filter { index ->
@@ -245,7 +245,7 @@ private fun DatabaseGrid(page: DatabasePage, delta: DatabaseDelta, modifier: Mod
                         itemsIndexed(page.rows) { index, row ->
                             val key = keyIndices.map(row::get)
                             val highlighted = highlightedColumns[key].orEmpty()
-                            Row(Modifier.fillMaxWidth().clickable { inspected = row }) {
+                            Row(Modifier.fillMaxWidth().clickable { inspected = page.columns.zip(row) }) {
                                 GridCell((page.offset.toLong() + index + 1L).toString(), 48.dp)
                                 columns.forEachIndexed { column, _ ->
                                     val cell = row.getOrElse(column) { DatabaseCell.SqlNull }
@@ -266,10 +266,10 @@ private fun DatabaseGrid(page: DatabasePage, delta: DatabaseDelta, modifier: Mod
             text = {
                 SelectionContainer {
                     LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        itemsIndexed(page.columns) { index, name ->
-                            Column {
+                        itemsIndexed(inspected) { index, (name, cell) ->
+                            Column(Modifier.testTag("database-row-field:$index")) {
                                 Text(name, style = MaterialTheme.typography.labelMedium)
-                                Text(cellText(inspected.getOrElse(index) { DatabaseCell.SqlNull }, nullText))
+                                Text(cellText(cell, nullText))
                             }
                         }
                     }
