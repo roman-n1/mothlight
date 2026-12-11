@@ -75,8 +75,14 @@ class NetworkInspector(
             status = Status.InProgress,
         )
         state.update { current ->
-            if (!current.enabled || current.generation != start.generation) current
-            else current.copy(retained = (current.retained + Retained(tx, start.generation)).takeLast(capacity))
+            if (!current.enabled || current.generation != start.generation) return@update current
+            val retained = current.retained
+            if (retained.size == capacity && seq < retained.first().row.sequenceNumber) return@update current
+            // A concurrent request can finish redaction first. Retention uses reserved start order.
+            val appended = retained + Retained(tx, start.generation)
+            val ordered = if (retained.isEmpty() || retained.last().row.sequenceNumber < seq) appended
+                else appended.sortedBy { it.row.sequenceNumber }
+            current.copy(retained = ordered.takeLast(capacity))
         }
         return id
     }
