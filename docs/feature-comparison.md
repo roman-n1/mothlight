@@ -1,15 +1,19 @@
 # Mothlight feature comparison and diagnostic priorities
 
-Mothlight overlaps with existing Compose Multiplatform inspectors. The most useful
-next work is deeper HTTP and database diagnosis, followed by reproducible evidence
-export. Adding tabs alone does not establish usefulness or interface quality.
-
-This comparison is dated November 7, 2026. Competitor capabilities below are
-documented claims, not results of running their inspectors. **Unverified** means
-the reviewed documentation does not establish the capability; it does not mean
-the project lacks it. Mothlight entries describe this checkout.
+For a concrete Android example, see [Room with bundled SQLite](android.md#try-bundled-sqlite-in-the-android-sample):
+Mothlight can browse the sample's app-owned database, while Android Studio's
+Database Inspector only supports Android's system SQLite.
 
 ## Functional comparison
+
+This section and the diagnostic priorities below are archived notes from
+November 7, 2026, not a feature matrix or roadmap for the current checkout.
+For current Mothlight capabilities, see the [README](../README.md) and the guides
+for [local settings](local-settings.md), [WebSocket](websocket.md),
+[database inspection](database.md) and [incident reports](incident-reports.md).
+Competitor entries were based on documentation, not hands-on tests.
+**Unverified** means the reviewed documentation did not establish the capability,
+not that the project lacked it.
 
 | Capability | Mothlight | KmpInspector | Sidekick | AELog | KtorMonitor |
 | --- | --- | --- | --- | --- | --- |
