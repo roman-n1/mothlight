@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.stringResource
@@ -40,9 +39,8 @@ private fun LocalSettingsContent(source: LocalSettingsSource, modifier: Modifier
             val snapshot = source.snapshot()
             currentCoroutineContext().ensureActive()
             SettingsState.Ready(snapshot)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (_: Exception) {
+            // A host read can be cancelled even while this inspector is still active.
             currentCoroutineContext().ensureActive()
             SettingsState.Unavailable
         }
