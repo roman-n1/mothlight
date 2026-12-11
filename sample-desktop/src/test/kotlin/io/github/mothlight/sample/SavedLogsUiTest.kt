@@ -1,19 +1,111 @@
 package io.github.mothlight.sample
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.mothlight.*
 import io.github.mothlight.compose.MothlightPanel
+import io.github.mothlight.compose.MothlightTools
 import io.github.mothlight.compose.mothlightTools
 import io.github.mothlight.compose.savedLogsTool
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
 class SavedLogsUiTest {
+    @Test
+    fun retriesCancelledStorageReadsWithoutChangingSavedReports() = withEnglishLocale {
+        runDesktopComposeUiTest(width = 480, height = 800) {
+            val seed = assertIs<SavedLogCapture.Ready>(
+                prepareSavedLogReport(
+                    listOf(LogEntry("archived", 20, LogLevel.ERROR, "Fixture", "original-archive-fixture")),
+                    SavedLogScope.LastError, SavedLogContent.IncludeText, createdAtMillis = 100,
+                ),
+            ).report
+            val persisted = MemoryArchive().let { backing ->
+                runBlocking {
+                    SavedLogs(backing).save(seed)
+                    backing.read()
+                }
+            }
+            val readsEntered = List(2) { CompletableDeferred<Unit>() }
+            val blocked = List(2) { CompletableDeferred<SavedLogContents>() }
+            var reads = 0
+            val archive = SavedLogs(object : SavedLogStorage {
+                override suspend fun read(): SavedLogContents {
+                    val attempt = reads++
+                    if (attempt >= blocked.size) return persisted
+                    readsEntered[attempt].complete(Unit)
+                    return blocked[attempt].await()
+                }
+                override suspend fun write(json: String) = error("Listing or opening an archive must not write")
+            })
+            val mothlight = Mothlight().apply {
+                setEnabled(true)
+                logs.record(LogEntry("live", 200, LogLevel.ERROR, "Fixture", "live-only"))
+            }
+            val tools = MothlightTools(listOf(savedLogsTool(mothlight, archive, { 200 }, { _, _ ->
+                error("Opening an archive must not share")
+            })))
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+
+            waitUntil { readsEntered[0].isCompleted }
+            onNodeWithTag("saved-logs-save-current").assertIsNotEnabled()
+            runOnIdle { blocked[0].cancel() }
+            onNodeWithText("Could not load saved reports.").assertIsDisplayed()
+            onNodeWithText("Retry").assertIsEnabled().performClick()
+            waitUntil { readsEntered[1].isCompleted }
+            runOnIdle { blocked[1].cancel() }
+            onNodeWithText("Could not load saved reports.").assertIsDisplayed()
+            runOnIdle { assertEquals(2, reads) }
+            onNodeWithText("Retry").assertIsEnabled().performClick()
+
+            onNodeWithTag("saved-logs-report:${seed.id}").performClick()
+            onNodeWithTag("saved-logs-preview").assertIsDisplayed()
+            val original = hasText("original-archive-fixture", substring = true)
+            onNodeWithTag("saved-logs-preview-json").performScrollToNode(original)
+            onNode(original).assertIsDisplayed()
+            onNodeWithText("live-only", substring = true).assertDoesNotExist()
+            runOnIdle { assertEquals(3, reads) }
+        }
+    }
+
+    @Test
+    fun replacingTheArchiveCancelsItsOldStorageRead() = withEnglishLocale {
+        runDesktopComposeUiTest(width = 480, height = 800) {
+            val entered = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val old = SavedLogs(object : SavedLogStorage {
+                override suspend fun read(): SavedLogContents {
+                    entered.complete(Unit)
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        cancelled.complete(Unit)
+                    }
+                }
+                override suspend fun write(json: String) = error("Reading must not write")
+            })
+            val replacement = SavedLogs(MemoryArchive())
+            val selected = mutableStateOf(old)
+            val mothlight = Mothlight()
+            setContent {
+                val tool = savedLogsTool(mothlight, selected.value, { 200 }, { _, _ -> error("Reading must not share") })
+                DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) }
+            }
+            waitUntil { entered.isCompleted }
+            runOnIdle { selected.value = replacement }
+            waitUntil { cancelled.isCompleted }
+            onNodeWithText("No saved reports yet.").assertIsDisplayed()
+            onNodeWithText("Could not load saved reports.").assertDoesNotExist()
+        }
+    }
+
     @Test
     fun showsCleanAndErrorReportsAndSharesOnlyTheReviewedMetadata() = withEnglishLocale {
         runDesktopComposeUiTest(width = 420, height = 760) {
