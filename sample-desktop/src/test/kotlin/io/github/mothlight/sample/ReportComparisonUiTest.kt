@@ -117,7 +117,7 @@ class ReportComparisonUiTest {
             onNodeWithTag("report-compare-baseline-status").assertIsDisplayed().assertTextEquals("Baseline report status: Succeeded")
             onNodeWithTag("report-compare-second-status").assertIsDisplayed().assertTextEquals("Second report status: Failed")
             onNodeWithTag("report-compare-equal-checkpoints").assertIsDisplayed().assertTextEquals(
-                "The reports show different overall statuses. No difference is visible in the matched checkpoints.",
+                "The reports show different overall statuses. No outcome differences among matched checkpoints.",
             )
             onNodeWithTag("report-compare-key:reader.refresh.decode").assertDoesNotExist()
             onNodeWithTag("report-compare-open").performClick()
@@ -129,6 +129,60 @@ class ReportComparisonUiTest {
             onNodeWithTag("report-compare-second-status").assertTextEquals("Second report status: Succeeded")
             onNodeWithTag("report-compare-equal-checkpoints").assertTextEquals("No outcome differences among matched checkpoints.")
         }
+
+    @Test fun showsRecordedOrderSeparatelyFromMatchingOutcomes() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            val files = ArrayDeque(listOf(
+                orderedFile("fetch", "decode", "commit"),
+                orderedFile("fetch", "commit", "decode"),
+                orderedFile("fetch", "decode", "commit"),
+            ))
+            val tool = reportViewerTool({ ReportFileSelection.Bytes(files.removeFirst().encodeToByteArray()) })
+            val mothlight = Mothlight().apply { setEnabled(true) }
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("report-viewer-open").performClick()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-baseline-status").assertTextEquals("Baseline report status: Succeeded")
+            onNodeWithTag("report-compare-second-status").assertTextEquals("Second report status: Succeeded")
+            onNodeWithTag("report-compare-equal-checkpoints").assertTextEquals("No outcome differences among matched checkpoints.")
+            onNodeWithTag("report-compare-recorded-order").assertIsDisplayed()
+            onNodeWithTag("report-compare-order-baseline").assertTextEquals("First report: decode → commit")
+            onNodeWithTag("report-compare-order-second").assertTextEquals("Second report: commit → decode")
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-recorded-order").assertDoesNotExist()
+        }
+
+    @Test fun ignoresUnmatchedAndRepeatedKeysButShowsAReversalInPartialCaptures() =
+        runDesktopComposeUiTest(width = 360, height = 720) {
+            val files = ArrayDeque(listOf(
+                orderedFile("fetch", "decode", "commit", "publish"),
+                orderedFile("fetch", "unkeyed", "publish", "publish", "commit"),
+                orderedFile("commit", "unkeyed", "publish", "publish", "fetch", failedKey = "fetch"),
+            ))
+            val tool = reportViewerTool({ ReportFileSelection.Bytes(files.removeFirst().encodeToByteArray()) })
+            val mothlight = Mothlight().apply { setEnabled(true) }
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("report-viewer-open").performClick()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-recorded-order").assertDoesNotExist()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-recorded-order").assertIsDisplayed()
+            onNodeWithTag("report-compare-order-baseline").assertTextEquals("First report: fetch → commit")
+            onNodeWithTag("report-compare-order-second").assertTextEquals("Second report: commit → fetch")
+            onNodeWithText("First outcome difference").assertIsDisplayed()
+            onNodeWithTag("report-compare-key:fetch").assertIsDisplayed()
+        }
+
+    private fun orderedFile(vararg keys: String, failedKey: String = ""): String = OperationTimeline().apply {
+        begin("Synthetic report").apply {
+            keys.forEach { key ->
+                if (key == "unkeyed") step("Unkeyed", OperationStepOutcome.Succeeded)
+                else checkpoint(OperationStepKey.Checkpoint(key), key,
+                    if (key == failedKey) OperationStepOutcome.Failed else OperationStepOutcome.Succeeded)
+            }
+            if (failedKey.isEmpty()) succeed() else fail()
+        }
+    }.operations.value.single().exportComparableReport(workflow)
 
     @Test fun exportsComparisonIdsOnlyAfterExplicitOptInAndSharesExactPreview() =
         runDesktopComposeUiTest(width = 480, height = 680) {
