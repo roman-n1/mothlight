@@ -195,6 +195,10 @@ private fun ReportComparisonContent(
     back: () -> Unit,
 ) {
     val result = remember(baseline, compared) { compareImportedReports(baseline, compared) }
+    val order = remember(baseline, compared, result) {
+        if (result is ImportedReportComparison.Ready) firstRecordedOrderChange(baseline, compared)
+        else RecordedOrder.Unchanged
+    }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             TextButton(onClick = back, enabled = canGoBack, modifier = Modifier.testTag("report-compare-back")) {
@@ -231,6 +235,16 @@ private fun ReportComparisonContent(
                         Text(stringResource(message), Modifier.testTag("report-compare-equal-checkpoints"))
                     }
                 }
+                if (order is RecordedOrder.Reversed) item {
+                    Column(Modifier.testTag("report-compare-recorded-order")) {
+                        Text(stringResource(Res.string.report_compare_recorded_order),
+                            style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.report_compare_order_baseline, order.first.value, order.second.value),
+                            Modifier.testTag("report-compare-order-baseline"))
+                        Text(stringResource(Res.string.report_compare_order_second, order.second.value, order.first.value),
+                            Modifier.testTag("report-compare-order-second"))
+                    }
+                }
                 items(result.differences.size) { index ->
                     val differing = result.differences[index]
                     Column {
@@ -246,3 +260,28 @@ private fun ReportComparisonContent(
         }
     }
 }
+
+private sealed interface RecordedOrder {
+    data object Unchanged : RecordedOrder
+    data class Reversed(val first: OperationStepKey.Checkpoint, val second: OperationStepKey.Checkpoint) : RecordedOrder
+}
+
+/** Called only for a comparable workflow; imported checkpoints are in recorded sequence order. */
+private fun firstRecordedOrderChange(baseline: ImportedReport, compared: ImportedReport): RecordedOrder {
+    val baselineByKey = baseline.checkpoints.groupBy { it.key }
+    val comparedByKey = compared.checkpoints.groupBy { it.key }
+    val matchedInBaselineOrder = buildList {
+        baseline.checkpoints.forEach { checkpoint ->
+            val other = comparedByKey[checkpoint.key].orEmpty()
+            if (baselineByKey[checkpoint.key].orEmpty().size == 1 && other.size == 1) {
+                add(MatchedOrder(checkpoint.key, other.single().step.sequence))
+            }
+        }
+    }
+    val witness = matchedInBaselineOrder.zipWithNext().firstOrNull { (first, second) ->
+        first.comparedSequence > second.comparedSequence
+    } ?: return RecordedOrder.Unchanged
+    return RecordedOrder.Reversed(witness.first.key, witness.second.key)
+}
+
+private data class MatchedOrder(val key: OperationStepKey.Checkpoint, val comparedSequence: Long)

@@ -364,7 +364,10 @@
     <string name="report_compare_matched">Matching checkpoints: %1$s</string>
     <string name="report_compare_partial">Partial comparison: some checkpoints could not be matched or were omitted.</string>
     <string name="report_compare_same">No outcome differences among matched checkpoints.</string>
-    <string name="report_compare_same_steps_different_status">The reports show different overall statuses. No difference is visible in the matched checkpoints.</string>
-    <string name="report_compare_first">First visible difference</string>
+    <string name="report_compare_same_steps_different_status">The reports show different overall statuses. No outcome differences among matched checkpoints.</string>
+    <string name="report_compare_recorded_order">Recorded order differs among matched checkpoints</string>
+    <string name="report_compare_order_baseline">First report: %1$s → %2$s</string>
+    <string name="report_compare_order_second">Second report: %1$s → %2$s</string>
+    <string name="report_compare_first">First outcome difference</string>
     <string name="report_compare_outcomes">Baseline: %1$s · Second: %2$s</string>
 </resources>

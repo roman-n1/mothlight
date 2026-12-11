@@ -103,7 +103,9 @@ another file**. Only unique checkpoint keys from the same workflow are
 matched; differences follow the first report's saved order. Both statuses
 reflect each operation at export time, even if the checkpoints cannot be
 compared. Different overall statuses with identical matched outcomes do not
-identify a failing checkpoint. If nothing can be matched or history is
+identify a failing checkpoint. When two uniquely matched checkpoints reversed
+order, the viewer shows one pair in both recorded orders. This is separate
+from outcomes and does not imply failure or causality. If nothing can be matched or history is
 incomplete, the viewer says so. A missing step does not prove it never ran.
 Older files and current incident files are viewable but not comparable
 because they do not have these identifiers.

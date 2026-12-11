@@ -364,7 +364,10 @@
     <string name="report_compare_matched">Совпало шагов: %1$s</string>
     <string name="report_compare_partial">Сравнение неполное: часть шагов пропущена или не сопоставлена.</string>
     <string name="report_compare_same">У сопоставленных шагов результаты не различаются.</string>
-    <string name="report_compare_same_steps_different_status">Общие статусы в отчётах различаются. В сопоставленных шагах разницы не видно.</string>
-    <string name="report_compare_first">Первое видимое расхождение</string>
+    <string name="report_compare_same_steps_different_status">Общие статусы в отчётах различаются. Результаты сопоставленных шагов совпадают.</string>
+    <string name="report_compare_recorded_order">Порядок сопоставленных шагов в отчётах различается</string>
+    <string name="report_compare_order_baseline">Первый отчёт: %1$s → %2$s</string>
+    <string name="report_compare_order_second">Второй отчёт: %1$s → %2$s</string>
+    <string name="report_compare_first">Первое различие в результатах</string>
     <string name="report_compare_outcomes">Основа: %1$s · Второй: %2$s</string>
 </resources>
