@@ -26,7 +26,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun NetworkContent(mothlight: Mothlight, modifier: Modifier) {
     val state = LocalPanelState.current.http(mothlight.network)
-    val transactions by mothlight.network.transactions.collectAsState()
+    val capture by mothlight.network.captureSnapshot.collectAsState()
+    val transactions = capture.rows
     val selected = selectedTransaction(transactions, state.selection)
     val baseline = selectedTransaction(transactions, state.baseline)
     LaunchedEffect(transactions) {
@@ -44,12 +45,12 @@ internal fun NetworkContent(mothlight: Mothlight, modifier: Modifier) {
                         RequestDetails.Prompt -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(stringResource(Res.string.select_request), style = MaterialTheme.typography.bodyMedium)
                         }
-                        is RequestDetails.Ready -> HttpDetails(selected.transaction, state, baseline, false, Modifier.fillMaxSize())
+                        is RequestDetails.Ready -> HttpDetails(selected.transaction, capture.interrupted, state, baseline, false, Modifier.fillMaxSize())
                     }
-                }, content = { HttpList(mothlight, transactions, state, baseline, Modifier.fillMaxSize()) })
+                }, content = { HttpList(mothlight, capture, state, baseline, Modifier.fillMaxSize()) })
         } else when (selected) {
-            RequestDetails.Prompt -> HttpList(mothlight, transactions, state, baseline, Modifier.fillMaxSize())
-            is RequestDetails.Ready -> HttpDetails(selected.transaction, state, baseline, true, Modifier.fillMaxSize())
+            RequestDetails.Prompt -> HttpList(mothlight, capture, state, baseline, Modifier.fillMaxSize())
+            is RequestDetails.Ready -> HttpDetails(selected.transaction, capture.interrupted, state, baseline, true, Modifier.fillMaxSize())
         }
     }
 }
@@ -57,12 +58,16 @@ internal fun NetworkContent(mothlight: Mothlight, modifier: Modifier) {
 @Composable
 private fun HttpList(
     mothlight: Mothlight,
-    transactions: List<NetworkTransaction>,
+    capture: NetworkCaptureSnapshot,
     state: HttpPanelState,
     baseline: RequestDetails,
     modifier: Modifier,
 ) {
-    val rows = remember(transactions, state.query, state.filter) { filterHttp(transactions, state.query, state.filter) }
+    val transactions = capture.rows
+    val pausedLabel = stringResource(Res.string.http_capture_paused)
+    val rows = remember(capture, state.query, state.filter, pausedLabel) {
+        filterHttp(transactions, state.query, state.filter, capture.interrupted, pausedLabel)
+    }
     val scope = rememberCoroutineScope()
     val enabled by mothlight.enabled.collectAsState()
     Column(modifier.testTag("http-list"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +114,7 @@ private fun HttpList(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tx.method, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-                            HttpStatus(tx.status, Modifier.weight(1f))
+                            HttpStatus(tx.status, tx.id in capture.interrupted, Modifier.weight(1f))
                             Text(httpDurationLabel(tx.status), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                         }
                         Text(httpPath(tx.url), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -125,16 +130,18 @@ private fun HttpList(
 @Composable
 private fun HttpDetails(
     tx: NetworkTransaction,
+    interrupted: Set<String>,
     state: HttpPanelState,
     baseline: RequestDetails,
     narrow: Boolean,
     modifier: Modifier,
 ) {
+    val paused = tx.id in interrupted
     Column(modifier.testTag("http-details").padding(horizontal = if (narrow) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (narrow) TextButton(onClick = { state.selection = NetworkSelection.Unselected }, modifier = Modifier.testTag("http-back")) { Text(stringResource(Res.string.http_back)) }
             Text(tx.method, style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
-            HttpStatus(tx.status, Modifier.weight(1f))
+            HttpStatus(tx.status, paused, Modifier.weight(1f))
             Text(httpDurationLabel(tx.status), style = MaterialTheme.typography.labelMedium)
         }
         SelectionContainer { Text(tx.url, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis) }
@@ -148,7 +155,7 @@ private fun HttpDetails(
                     else stringResource(Res.string.http_compare_with, baseline.transaction.sequenceNumber.toString()))
             }
             if (state.comparisonOpen) {
-                HttpComparisonContent(baseline.transaction, tx, Modifier.fillMaxWidth().weight(1f))
+                HttpComparisonContent(baseline.transaction, tx, interrupted, Modifier.fillMaxWidth().weight(1f))
                 return@Column
             }
         } else if (baseline is RequestDetails.Ready) {
@@ -174,12 +181,20 @@ private fun HttpDetails(
                 HttpDetailTab.Overview -> Column(Modifier.fillMaxSize().verticalScroll(state.detailScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     HttpSummaryField(stringResource(Res.string.http_url), tx.url)
                     HttpSummaryField(stringResource(Res.string.http_method), tx.method)
-                    HttpSummaryField(stringResource(Res.string.http_status), statusText(tx.status))
+                    HttpSummaryField(stringResource(Res.string.http_status), httpObservationLabel(tx.status, paused))
                     HttpSummaryField(stringResource(Res.string.http_duration), httpDurationLabel(tx.status))
                     Text(stringResource(Res.string.http_capture_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HttpDetailTab.Request -> HttpPayload(tx.requestHeaders, tx.requestBody, false, state.json(tx.id, HttpDetailTab.Request))
-                HttpDetailTab.Response -> HttpPayload(tx.responseHeaders, tx.responseBody, tx.status == Status.InProgress, state.json(tx.id, HttpDetailTab.Response))
+                HttpDetailTab.Response -> if (paused) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(Res.string.http_capture_outcome_unknown),
+                            Modifier.testTag("http-response-paused"), style = MaterialTheme.typography.bodyMedium)
+                        if (tx.responseBody != CapturedBody.NotCaptured) {
+                            HttpPayload(tx.responseHeaders, tx.responseBody, false, state.json(tx.id, HttpDetailTab.Response))
+                        }
+                    }
+                } else HttpPayload(tx.responseHeaders, tx.responseBody, tx.status == Status.InProgress, state.json(tx.id, HttpDetailTab.Response))
             }
         }
     }
@@ -275,14 +290,18 @@ private fun JsonNode(row: JsonTreeRow, toggle: () -> Unit) {
 }
 
 @Composable
-private fun HttpStatus(status: Status, modifier: Modifier = Modifier) {
+private fun HttpStatus(status: Status, paused: Boolean, modifier: Modifier = Modifier) {
     val color = when (status) {
         is Status.Failed -> MaterialTheme.colorScheme.error
         is Status.Completed -> if (status.code >= 400) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
         Status.InProgress -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Text(statusText(status), modifier, color = color, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(httpObservationLabel(status, paused), modifier, color = color, style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
+
+@Composable
+internal fun httpObservationLabel(status: Status, paused: Boolean): String =
+    if (paused) stringResource(Res.string.http_capture_paused) else statusText(status)
 
 @Composable
 internal fun httpDurationLabel(status: Status): String = if (status == Status.InProgress) "—"
@@ -295,6 +314,7 @@ private fun httpFilterLabel(filter: HttpFilter): String = stringResource(when (f
     HttpFilter.TransportErrors -> Res.string.http_transport_errors
     HttpFilter.InProgress -> Res.string.http_in_progress
     HttpFilter.Slow -> Res.string.http_slow
+    HttpFilter.Paused -> Res.string.http_paused_filter
 })
 
 @Composable

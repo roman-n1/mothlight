@@ -1,6 +1,17 @@
 package io.github.mothlight
 
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.*
+
+/**
+ * One bounded HTTP capture view. [interrupted] identifies retained rows whose
+ * observation stopped on pause: their [Status.InProgress] is the last observed
+ * status, not a claim that the request is still running.
+ */
+data class NetworkCaptureSnapshot(
+    val rows: List<NetworkTransaction>,
+    val interrupted: Set<String>,
+)
 
 /** Instance-owned HTTP recorder adapted from the original Debug panel. */
 class NetworkInspector(
@@ -8,13 +19,37 @@ class NetworkInspector(
     val redactor: Redactor = Redactor(),
 ) {
     init { require(capacity > 0) }
-    private val mutableEnabled = MutableStateFlow(false)
-    val enabled: StateFlow<Boolean> = mutableEnabled.asStateFlow()
-    private val _transactions = MutableStateFlow<List<NetworkTransaction>>(emptyList())
-    val transactions: StateFlow<List<NetworkTransaction>> = _transactions.asStateFlow()
-    private val sequenceCounter = MutableStateFlow(0L)
-    fun setEnabled(value: Boolean) { mutableEnabled.value = value }
-    fun clear() { _transactions.value = emptyList() }
+    private data class Retained(val row: NetworkTransaction, val generation: Long)
+    private data class Recorder(
+        val enabled: Boolean = false,
+        val generation: Long = 0,
+        val sequence: Long = 0,
+        val retained: List<Retained> = emptyList(),
+    ) {
+        fun isInterrupted(entry: Retained) = entry.row.status == Status.InProgress && entry.generation != generation
+    }
+    private val state = MutableStateFlow(Recorder())
+    val enabled: StateFlow<Boolean> = state.projectHttp { it.enabled }
+    /** Legacy feed; omits interrupted rows rather than reporting them as still in progress. */
+    val transactions: StateFlow<List<NetworkTransaction>> = state.projectHttp { snapshot ->
+        snapshot.retained.filterNot(snapshot::isInterrupted).map { it.row }
+    }
+    /** Read rows and interruption markers together, including after recording resumes. */
+    val captureSnapshot: StateFlow<NetworkCaptureSnapshot> = state.projectHttp { snapshot ->
+        NetworkCaptureSnapshot(
+            snapshot.retained.map { it.row },
+            snapshot.retained.filter(snapshot::isInterrupted).map { it.row.id }.toSet(),
+        )
+    }
+
+    /** Pause ends unfinished observations without affecting host requests. Resume starts a new capture window. */
+    fun setEnabled(value: Boolean) {
+        state.update { if (it.enabled && !value) it.copy(enabled = false, generation = it.generation + 1)
+            else it.copy(enabled = value) }
+    }
+
+    fun clear() { state.update { it.copy(generation = it.generation + 1, retained = emptyList()) } }
+
     /** Record a start with an atomic, monotonically increasing ID, even across clear(). */
     fun recordStart(
         method: String,
@@ -23,9 +58,10 @@ class NetworkInspector(
         body: CapturedBody,
         now: Long,
     ): String {
-        val seq = sequenceCounter.updateAndGet { it + 1 }
+        val start = state.getAndUpdate { it.copy(sequence = it.sequence + 1) }
+        val seq = start.sequence + 1
         val id = seq.toString()
-        if (!enabled.value) return id
+        if (!start.enabled) return id
         val tx = NetworkTransaction(
             id = id,
             sequenceNumber = seq,
@@ -38,7 +74,10 @@ class NetworkInspector(
             startedAtMillis = now,
             status = Status.InProgress,
         )
-        _transactions.update { current -> (current + tx).takeLast(capacity) }
+        state.update { current ->
+            if (!current.enabled || current.generation != start.generation) current
+            else current.copy(retained = (current.retained + Retained(tx, start.generation)).takeLast(capacity))
+        }
         return id
     }
 
@@ -56,47 +95,53 @@ class NetworkInspector(
         body: CapturedBody,
         now: Long,
     ) {
-        if (!enabled.value) return
-        _transactions.update { current ->
-            current.map { tx ->
-                if (tx.id != id) return@map tx
-                tx.copy(
-                    responseHeaders = redactor.headers(headers),
-                    responseBody = redactor.body(body).let { if (it == CapturedBody.NotCaptured) tx.responseBody else it },
-                    status = Status.Completed(code, now - tx.startedAtMillis),
-                )
-            }
+        if (!state.value.enabled) return
+        val scrubbedHeaders = redactor.headers(headers)
+        val preview = redactor.body(body)
+        updateRow(id) { tx ->
+            tx.copy(responseHeaders = scrubbedHeaders,
+                responseBody = if (preview == CapturedBody.NotCaptured) tx.responseBody else preview,
+                status = Status.Completed(code, now - tx.startedAtMillis))
         }
     }
 
     /**
      * Attach a preview to the retained request without changing its response status, headers
      * or duration. The preview may arrive before [recordSuccess], but cannot complete the request.
-     * Disabled capture and requests that have already failed, been cleared or evicted are ignored.
+     * Disabled capture and requests that are from a previous capture window, already failed, cleared or evicted are ignored.
      */
     fun recordResponsePreview(id: String, body: CapturedBody) {
-        if (!enabled.value) return
+        if (!state.value.enabled) return
         val preview = redactor.body(body)
         if (preview == CapturedBody.NotCaptured) return
-        _transactions.update { current ->
-            current.map { tx ->
-                if (tx.id != id || tx.status is Status.Failed) tx else tx.copy(responseBody = preview)
-            }
+        updateRow(id) { tx ->
+            if (tx.status is Status.Failed) tx else tx.copy(responseBody = preview)
         }
     }
 
     /** The host must pass a scrubbed error label, not an exception message containing secrets. */
     fun recordFailure(id: String, error: String, now: Long) {
-        if (!enabled.value) return
-        _transactions.update { current ->
-            current.map { tx ->
-                if (tx.id != id) return@map tx
-                tx.copy(
-                    status = Status.Failed(error, now - tx.startedAtMillis),
-                )
-            }
-        }
+        updateRow(id) { tx -> tx.copy(status = Status.Failed(error, now - tx.startedAtMillis)) }
     }
 
-
+    private fun updateRow(id: String, transform: (NetworkTransaction) -> NetworkTransaction) {
+        state.update { current ->
+            if (!current.enabled) return@update current
+            current.copy(retained = current.retained.map { entry ->
+                if (entry.row.id != id || entry.generation != current.generation) entry
+                else entry.copy(row = transform(entry.row))
+            })
+        }
+    }
 }
+
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+private fun <T : Any, U : Any> StateFlow<T>.projectHttp(transform: (T) -> U): StateFlow<U> =
+    object : StateFlow<U> {
+        override val value: U get() = transform(this@projectHttp.value)
+        override val replayCache: List<U> get() = listOf(value)
+        override suspend fun collect(collector: FlowCollector<U>): Nothing {
+            this@projectHttp.map(transform).distinctUntilChanged().collect(collector)
+            error("StateFlow cannot complete")
+        }
+    }

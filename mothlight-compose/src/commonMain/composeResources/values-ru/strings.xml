@@ -119,6 +119,9 @@
     <string name="http_status">Статус</string>
     <string name="http_duration">Длительность</string>
     <string name="http_capture_hint">Записанные данные замаскированы. Захват тела включается отдельно.</string>
+    <string name="http_capture_paused">Запись приостановлена</string>
+    <string name="http_capture_outcome_unknown">Результат не зафиксирован</string>
+    <string name="http_paused_filter">Приостановленные</string>
     <string name="http_waiting">Ожидание ответа…</string>
     <string name="http_headers">Заголовки</string>
     <string name="http_body">Тело</string>

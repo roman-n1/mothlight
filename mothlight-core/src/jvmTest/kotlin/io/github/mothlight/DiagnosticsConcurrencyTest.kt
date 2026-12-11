@@ -1,11 +1,47 @@
 package io.github.mothlight
 
+import java.util.AbstractMap.SimpleImmutableEntry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
 class DiagnosticsConcurrencyTest {
+    @Test fun boundaryDuringRedactionCannotPublishAnOldStart() {
+        for (clear in listOf(false, true)) {
+            val inspector = NetworkInspector().apply { setEnabled(true) }
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val executor = Executors.newSingleThreadExecutor()
+            val headers = object : Map<String, String> by mapOf("Accept" to "application/json") {
+                override val entries: Set<Map.Entry<String, String>>
+                    get() {
+                        entered.countDown()
+                        check(release.await(10, TimeUnit.SECONDS))
+                        return setOf(SimpleImmutableEntry("Accept", "application/json"))
+                    }
+            }
+            try {
+                val started = executor.submit<String> {
+                    inspector.recordStart("GET", "/old", headers, CapturedBody.NotCaptured, 1)
+                }
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                if (clear) inspector.clear() else {
+                    inspector.setEnabled(false)
+                    inspector.setEnabled(true)
+                }
+                val fresh = inspector.recordStart("GET", "/fresh", emptyMap(), CapturedBody.NotCaptured, 2)
+                release.countDown()
+                assertNotEquals(fresh, started.get(10, TimeUnit.SECONDS))
+                assertEquals(listOf(fresh), inspector.captureSnapshot.value.rows.map { it.id })
+                assertTrue(inspector.captureSnapshot.value.interrupted.isEmpty())
+            } finally {
+                release.countDown()
+                executor.shutdownNow()
+            }
+        }
+    }
+
     @Test fun simultaneousWritersDoNotLoseStartupMilestones() {
         val startup = StartupTrace(400)
         val executor = Executors.newFixedThreadPool(4)

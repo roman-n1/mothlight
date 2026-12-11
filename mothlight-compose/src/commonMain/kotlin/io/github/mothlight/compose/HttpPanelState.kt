@@ -5,7 +5,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import io.github.mothlight.NetworkInspector
 
-internal enum class HttpFilter { All, HttpErrors, TransportErrors, InProgress, Slow }
+internal enum class HttpFilter { All, HttpErrors, TransportErrors, InProgress, Slow, Paused }
 internal enum class HttpDetailTab { Overview, Request, Response }
 
 /** Retained UI state only; no collectors, scopes or copies of recorded traffic. */
