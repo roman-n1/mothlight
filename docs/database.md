@@ -140,6 +140,9 @@ avoid sensitive literals when enabling diagnostics. Connection/prepare failures
 before a statement exists are not recorded. Errors from step, reset or close
 still reach the caller. A reset that repeats a step error records one failed
 execution, not two. A trace describes the attempted statement, not a commit.
+Clearing SQL history also discards pending observations from before the clear.
+It does not cancel statements; an execution timed from a subsequent reset can
+appear in the fresh history.
 
 The event feed and distinct-query statistics have independent bounds. Totals
 survive event eviction until their query is evicted or history is cleared.
