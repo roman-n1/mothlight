@@ -3,7 +3,9 @@
 The HTTP tab shows an adaptive request list and detail view. Panels at least
 840 dp wide show both panes with a draggable, accessible divider. Narrower panels
 open details in the full tool area; Back restores the list position. The width is
-the panel's available width, not the device's screen width.
+the panel's available width, not the device's screen width. The list shows the
+newest recorded request starts first. Its bounded history keeps the latest
+starts even if an older request takes longer to redact.
 
 Search matches method, recorded URL, status code and transport-error category.
 Quick filters distinguish HTTP errors (codes 400 and above), transport failures,
