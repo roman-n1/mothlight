@@ -44,7 +44,9 @@ are not supported by these adapters.
 
 The browser has a searchable table picker and a grid with a fixed header.
 Select a row to read and copy its full captured cells, including columns past
-the first 32 shown in the grid. The grid reads pages
+the first 32 shown in the grid. The row detail keeps the column names and
+values from when you opened it, even as the grid updates. Close and reopen
+a row to inspect the current capture. The grid reads pages
 (50 rows by default, capped at 200). Identifiers must match discovered tables and are quoted. Paging orders by
 all columns for stable ordering in an unchanged table; inserts/deletes can shift
 offsets. The Room 2 and Room 3 adapters read the catalog, count and rows inside

@@ -206,7 +206,7 @@
     <string name="database_changes">Changes (%1$s)</string>
     <string name="database_refresh_page">Refresh current page</string>
     <string name="database_no_rows">No rows on this page.</string>
-    <string name="database_row_detail">Row details</string>
+    <string name="database_row_detail">Captured row</string>
     <string name="database_change_scope">Latest changes on this page. Rows can enter or leave when page boundaries shift.</string>
     <string name="database_no_changes">No row changes observed on this page yet.</string>
     <string name="database_appeared">Appeared on page</string>
