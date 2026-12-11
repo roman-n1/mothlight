@@ -34,4 +34,10 @@ already scrubbed. Records stay in bounded instance-owned buffers. Call
 `setEnabled(false)` to stop enabled capture and `clear()` to discard the built-in
 recordings. A host-owned operation timeline has its own lifecycle.
 
+For HTTP use `network.captureSnapshot` to read retained rows and their
+`interrupted` IDs together. These rows were still in progress when recording
+paused; their final outcome was not observed. The legacy `network.transactions`
+feed omits interrupted rows rather than treating them as live waits. Incident
+reports represent interrupted outcomes as unavailable in the existing format.
+
 **More:** [Log inspector](../docs/log-inspector.md) · [Operation timeline](../docs/operation-timeline.md) · [Incident reports](../docs/incident-reports.md).

@@ -119,6 +119,9 @@
     <string name="http_status">Status</string>
     <string name="http_duration">Duration</string>
     <string name="http_capture_hint">Recorded values are redacted. Body capture must be enabled separately.</string>
+    <string name="http_capture_paused">Capture paused</string>
+    <string name="http_capture_outcome_unknown">Outcome not observed</string>
+    <string name="http_paused_filter">Paused</string>
     <string name="http_waiting">Waiting for a response…</string>
     <string name="http_headers">Headers</string>
     <string name="http_body">Body</string>

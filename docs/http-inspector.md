@@ -10,6 +10,12 @@ Quick filters distinguish HTTP errors (codes 400 and above), transport failures,
 in-progress calls and slow completed/failed calls (at least 1000 ms). The slow
 threshold is shown on the filter. In-progress calls have no measured duration.
 
+Pausing ends unfinished HTTP observations, not the app's requests. The **Paused**
+filter keeps them inspectable as **Capture paused** with no measured outcome or
+duration. Completed records stay, but no old response, failure, or preview is
+added after resume. Paused rows count toward the same bounded history as other
+HTTP rows. Clear removes the whole HTTP history, including paused rows.
+
 For Ktor, the response duration is recorded when the observed send returns.
 An opt-in JSON preview can arrive later without changing that recorded value.
 It is not time-to-first-byte or the time to finish reading the response body.
@@ -59,6 +65,9 @@ durations, header counts, and whether the captured request and response body tex
 matches. Missing or omitted bodies cannot be compared. Matching recorded text
 does not imply the original payloads matched: capture and redaction may have
 removed data. This view never resends either request or enables body capture.
+
+For paused observations, response headers and outcome are shown as unobserved;
+text explicitly captured before the pause can still be compared as recorded text.
 
 The baseline remains available while its request is in the bounded history. Clear
 it from the request list or open the baseline request to remove it.

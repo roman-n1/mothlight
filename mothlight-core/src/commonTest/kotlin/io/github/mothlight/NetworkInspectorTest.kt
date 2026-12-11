@@ -77,6 +77,35 @@ class NetworkInspectorTest {
         assertTrue(inspector.transactions.value.isEmpty())
     }
 
+    @Test fun pausedRowsKeepRequestEvidenceUntilEvictedWithoutAcceptingLateOutcomes() {
+        val inspector = NetworkInspector(capacity = 2).apply { setEnabled(true) }
+        val finished = inspector.recordStart("GET", "/finished", emptyMap(), CapturedBody.NotCaptured, 1)
+        inspector.recordSuccess(finished, 200, emptyMap(), CapturedBody.NotCaptured, 3)
+        val unfinished = inspector.recordStart("POST", "/pending", mapOf("Authorization" to "secret"), CapturedBody.NotCaptured, 4)
+        inspector.setEnabled(true)
+        assertTrue(inspector.captureSnapshot.value.interrupted.isEmpty())
+
+        inspector.setEnabled(false)
+        val disabled = inspector.recordStart("GET", "/disabled", emptyMap(), CapturedBody.NotCaptured, 5)
+        val paused = inspector.captureSnapshot.value
+        assertEquals(listOf(finished, unfinished), paused.rows.map { it.id })
+        assertEquals(setOf(unfinished), paused.interrupted)
+        assertEquals(mapOf("Authorization" to "***"), paused.rows.last().requestHeaders)
+        assertEquals(listOf(finished), inspector.transactions.value.map { it.id })
+
+        inspector.setEnabled(true)
+        inspector.recordFailure(unfinished, "TransportError", 8)
+        inspector.recordSuccess(disabled, 200, emptyMap(), CapturedBody.NotCaptured, 9)
+        assertEquals(paused, inspector.captureSnapshot.value)
+        val fresh = inspector.recordStart("GET", "/new", emptyMap(), CapturedBody.NotCaptured, 10)
+        assertEquals(listOf(unfinished, fresh), inspector.captureSnapshot.value.rows.map { it.id })
+        val newest = inspector.recordStart("GET", "/newer", emptyMap(), CapturedBody.NotCaptured, 11)
+        assertEquals(listOf(fresh, newest), inspector.captureSnapshot.value.rows.map { it.id })
+        assertTrue(inspector.captureSnapshot.value.interrupted.isEmpty())
+        inspector.clear()
+        assertEquals(NetworkCaptureSnapshot(emptyList(), emptySet()), inspector.captureSnapshot.value)
+    }
+
     @Test fun twoSessionsHaveIndependentGatesAndBuffers() {
         val first = Mothlight()
         val second = Mothlight()

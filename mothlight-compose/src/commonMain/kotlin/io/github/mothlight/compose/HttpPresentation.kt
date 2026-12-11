@@ -5,15 +5,24 @@ import kotlinx.serialization.json.*
 
 internal const val HTTP_SLOW_MILLIS = 1000L
 
-internal fun filterHttp(transactions: List<NetworkTransaction>, query: String, filter: HttpFilter): List<NetworkTransaction> =
+internal fun filterHttp(
+    transactions: List<NetworkTransaction>,
+    query: String,
+    filter: HttpFilter,
+    interrupted: Set<String> = emptySet(),
+    pausedLabel: String = "",
+): List<NetworkTransaction> =
     transactions.asReversed().filter { tx ->
         val status = tx.status
-        val matches = "${tx.method} ${tx.url} ${statusText(tx.status)}".contains(query, ignoreCase = true)
+        val paused = tx.id in interrupted
+        val label = if (paused) pausedLabel else statusText(status)
+        val matches = "${tx.method} ${tx.url} $label".contains(query, ignoreCase = true)
         matches && when (filter) {
             HttpFilter.All -> true
             HttpFilter.HttpErrors -> status is Status.Completed && status.code >= 400
             HttpFilter.TransportErrors -> tx.status is Status.Failed
-            HttpFilter.InProgress -> tx.status == Status.InProgress
+            HttpFilter.InProgress -> !paused && status == Status.InProgress
+            HttpFilter.Paused -> paused
             HttpFilter.Slow -> when (status) {
                 is Status.Completed -> status.durationMillis >= HTTP_SLOW_MILLIS
                 is Status.Failed -> status.durationMillis >= HTTP_SLOW_MILLIS

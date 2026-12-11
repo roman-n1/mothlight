@@ -14,6 +14,87 @@ import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MothlightKtorTest {
+    @Test fun pauseEndsOnlyObservationAndNeverAttachesOldKtorResults() = runTest {
+        val mothlight = Mothlight(redactor = Redactor(captureJsonBodies = true)).apply { setEnabled(true) }
+        val inspector = mothlight.network
+        val timeline = OperationTimeline()
+        val op = timeline.begin("synthetic capture pause")
+        val incidents = IncidentRecorder(timeline, mothlight)
+        val enteredA = CompletableDeferred<Unit>()
+        val enteredB = CompletableDeferred<Unit>()
+        val releaseA = CompletableDeferred<Unit>()
+        val releaseB = CompletableDeferred<Unit>()
+        val receivedC = CompletableDeferred<Unit>()
+        val bodyC = ByteChannel(autoFlush = true)
+        val headers = headersOf("Content-Type", "application/json")
+        val engine = MockEngine(MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+                when (request.url.encodedPath) {
+                    "/a" -> { enteredA.complete(Unit); releaseA.await(); respond("a", HttpStatusCode.OK) }
+                    "/b" -> { enteredB.complete(Unit); releaseB.await(); respond("b", HttpStatusCode.Created) }
+                    "/c" -> respond(bodyC, HttpStatusCode.Accepted, headers)
+                    "/d" -> respond("d", HttpStatusCode.NonAuthoritativeInformation)
+                    else -> error("Unknown fixture")
+                }
+            }
+        })
+        val client = HttpClient(engine) { installMothlight(inspector) }
+        val a = async { client.get("https://example.test/a") { linkMothlightIncident(incidents, op) }.bodyAsText() }
+        val b = async { client.get("https://example.test/b") { linkMothlightIncident(incidents, op) }.bodyAsText() }
+        val c = async {
+            client.prepareGet("https://example.test/c") { linkMothlightIncident(incidents, op) }.execute { response ->
+                receivedC.complete(Unit)
+                response.bodyAsText()
+            }
+        }
+        fun row(path: String) = inspector.transactions.value.single { it.url.endsWith(path) }
+        try {
+            enteredA.await()
+            enteredB.await()
+            receivedC.await()
+            assertEquals(listOf(Status.InProgress, Status.InProgress), listOf(row("/a").status, row("/b").status))
+            val beforeC = row("/c")
+            assertIs<Status.Completed>(beforeC.status)
+            assertEquals(CapturedBody.NotCaptured, beforeC.responseBody)
+            mothlight.setEnabled(false)
+            releaseA.complete(Unit)
+            assertEquals("a", a.await())
+            mothlight.setEnabled(true)
+            releaseB.complete(Unit)
+            assertEquals("b", b.await())
+            val hostC = """{"password":"fixture-secret","data":3}"""
+            bodyC.writeStringUtf8(hostC)
+            bodyC.close()
+            assertEquals(hostC, c.await())
+            check(client.get("https://example.test/d") { linkMothlightIncident(incidents, op) }.bodyAsText() == "d")
+            advanceUntilIdle()
+            val snapshot = inspector.captureSnapshot.value
+            val interrupted = snapshot.rows.filter { it.id in snapshot.interrupted }
+            assertEquals(setOf("a", "b"), interrupted.map { it.url.substringAfterLast('/') }.toSet())
+            check(interrupted.all { it.status == Status.InProgress })
+            assertEquals(setOf("c", "d"), inspector.transactions.value.map { it.url.substringAfterLast('/') }.toSet())
+            assertEquals(beforeC, row("/c"))
+            assertEquals(203, (row("/d").status as Status.Completed).code)
+            op.succeed()
+            val exported = assertIs<IncidentPreview.Ready>(incidents.preview(op.id)).json
+            check(exported.contains("mothlight.incident/1"))
+            assertEquals(2, Regex("unavailable").findAll(exported).count())
+            assertEquals(2, Regex("statusCode").findAll(exported).count())
+            assertFalse(exported.contains("in_progress"))
+            inspector.clear()
+            check(inspector.captureSnapshot.value.rows.isEmpty())
+            check(inspector.captureSnapshot.value.interrupted.isEmpty())
+        } finally {
+            a.cancelAndJoin()
+            b.cancelAndJoin()
+            c.cancelAndJoin()
+            bodyC.cancel()
+            client.close()
+            engine.close()
+        }
+    }
+
     @Test fun onlyExplicitlyLinkedRequestAppearsInIncident() = runTest {
         val mothlight = Mothlight().apply { setEnabled(true) }
         val timeline = OperationTimeline()

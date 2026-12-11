@@ -24,7 +24,10 @@ internal fun compareCapturedText(first: CapturedBody, second: CapturedBody): Cap
 }
 
 @Composable
-internal fun HttpComparisonContent(first: NetworkTransaction, second: NetworkTransaction, modifier: Modifier) {
+internal fun HttpComparisonContent(first: NetworkTransaction, second: NetworkTransaction, interrupted: Set<String>, modifier: Modifier) {
+    val firstPaused = first.id in interrupted
+    val secondPaused = second.id in interrupted
+    val unknown = stringResource(Res.string.http_capture_outcome_unknown)
     Column(modifier.testTag("http-comparison").verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(Res.string.http_comparison_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(Res.string.http_comparison_scope), style = MaterialTheme.typography.bodySmall)
@@ -34,25 +37,30 @@ internal fun HttpComparisonContent(first: NetworkTransaction, second: NetworkTra
             "http-compare-records",
         )
         ComparisonField(stringResource(Res.string.http_url), "${first.method} ${first.url}", "${second.method} ${second.url}", "http-compare-url")
-        ComparisonField(stringResource(Res.string.http_status), statusText(first.status), statusText(second.status), "http-compare-status")
+        ComparisonField(stringResource(Res.string.http_status), httpObservationLabel(first.status, firstPaused), httpObservationLabel(second.status, secondPaused), "http-compare-status")
         ComparisonField(stringResource(Res.string.http_duration), httpDurationLabel(first.status), httpDurationLabel(second.status), "http-compare-duration")
-        PayloadComparison(Res.string.request, first.requestHeaders.size, second.requestHeaders.size, first.requestBody, second.requestBody, "request")
-        PayloadComparison(Res.string.response, first.responseHeaders.size, second.responseHeaders.size, first.responseBody, second.responseBody, "response")
+        PayloadComparison(Res.string.request, first.requestHeaders.size.toString(), second.requestHeaders.size.toString(), first.requestBody, second.requestBody, "request")
+        PayloadComparison(
+            Res.string.response,
+            if (firstPaused) unknown else first.responseHeaders.size.toString(),
+            if (secondPaused) unknown else second.responseHeaders.size.toString(),
+            first.responseBody, second.responseBody, "response",
+        )
     }
 }
 
 @Composable
 private fun PayloadComparison(
     title: org.jetbrains.compose.resources.StringResource,
-    firstHeaderCount: Int,
-    secondHeaderCount: Int,
+    firstHeaderCount: String,
+    secondHeaderCount: String,
     first: CapturedBody,
     second: CapturedBody,
     tag: String,
 ) {
     HorizontalDivider()
     Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-    ComparisonField(stringResource(Res.string.http_comparison_headers), firstHeaderCount.toString(), secondHeaderCount.toString(), "http-compare-$tag-headers")
+    ComparisonField(stringResource(Res.string.http_comparison_headers), firstHeaderCount, secondHeaderCount, "http-compare-$tag-headers")
     ComparisonField(stringResource(Res.string.http_body), comparisonBodyLabel(first), comparisonBodyLabel(second), "http-compare-$tag-body")
     val comparison = remember(first, second) { compareCapturedText(first, second) }
     Text(
