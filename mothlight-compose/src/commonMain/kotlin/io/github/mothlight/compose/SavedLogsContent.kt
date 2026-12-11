@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -63,13 +65,14 @@ private fun SavedLogsContent(
     var busy by remember(archive) { mutableStateOf(false) }
 
     suspend fun reload() {
-        load = try {
+        val result = try {
             ArchiveLoad.Ready(archive.list())
-        } catch (cancelled: CancellationException) {
-            throw cancelled
         } catch (_: Exception) {
             ArchiveLoad.Failed
         }
+        // Host storage can cancel its own read without cancelling this screen's caller.
+        currentCoroutineContext().ensureActive()
+        load = result
     }
 
     fun perform(onFailure: ArchiveFeedback, action: suspend () -> Unit) {
