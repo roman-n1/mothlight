@@ -11,7 +11,12 @@ import kotlinx.coroutines.CancellationException
  * Application interceptor for OkHttp and Retrofit. No Compose dependency.
  * Never reads or replays request bodies. Optional JSON response capture uses a bounded peek.
  */
-class MothlightInterceptor(private val inspector: NetworkInspector) : Interceptor {
+class MothlightInterceptor internal constructor(
+    private val inspector: NetworkInspector,
+    private val nowMillis: () -> Long,
+) : Interceptor {
+    constructor(inspector: NetworkInspector) : this(inspector, System::currentTimeMillis)
+
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (!inspector.enabled.value) return chain.proceed(request)
@@ -20,21 +25,23 @@ class MothlightInterceptor(private val inspector: NetworkInspector) : Intercepto
             url = request.url.toString(),
             headers = request.headers.names().associateWith { request.headers.values(it).joinToString(", ") },
             body = CapturedBody.NotCaptured,
-            now = System.currentTimeMillis(),
+            now = nowMillis(),
         )
         try {
             val response = chain.proceed(request)
+            // Measure the observed response before the optional synchronous body peek.
+            val responseAt = nowMillis()
             inspector.recordSuccess(
                 id = id,
                 code = response.code,
                 headers = response.headers.names().associateWith { response.headers.values(it).joinToString(", ") },
                 body = capturedBody(response),
-                now = System.currentTimeMillis(),
+                now = responseAt,
             )
             return response
         } catch (cause: IOException) {
             // Stable category: no credential-bearing message or reflective class name.
-            inspector.recordFailure(id, "TransportError", System.currentTimeMillis())
+            inspector.recordFailure(id, "TransportError", nowMillis())
             throw cause
         }
     }

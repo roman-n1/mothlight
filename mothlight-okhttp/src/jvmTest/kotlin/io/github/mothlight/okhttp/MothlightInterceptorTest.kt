@@ -6,6 +6,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.BufferedSink
+import okio.Source
+import okio.Timeout
+import okio.buffer
 import retrofit2.Call
 import retrofit2.Retrofit
 import retrofit2.http.GET
@@ -32,6 +35,68 @@ class MothlightInterceptorTest {
         assertEquals("***", tx.responseHeaders["set-cookie"] ?: tx.responseHeaders["Set-Cookie"])
         assertEquals(CapturedBody.Text("""{"token":"***","ok":true}"""), tx.responseBody)
     }
+    @Test fun synchronousJsonPeekAddsNoTimeToTheRecordedResponseBoundary() {
+        for (capture in listOf(false, true)) {
+            val inspector = NetworkInspector(redactor = Redactor(captureJsonBodies = capture)).apply { setEnabled(true) }
+            val original = """{"token":"secret","ok":true}"""
+            val upstream = Buffer().writeUtf8(original)
+            var clock = 100L
+            var bodyReads = 0
+            var hostCalls = 0
+            val body = object : ResponseBody() {
+                private val stream = object : Source {
+                    override fun read(sink: Buffer, byteCount: Long): Long {
+                        if (upstream.size > 0) {
+                            bodyReads++
+                            clock += 1_500
+                        }
+                        return upstream.read(sink, byteCount)
+                    }
+                    override fun timeout(): Timeout = Timeout.NONE
+                    override fun close() = Unit
+                }.buffer()
+                override fun source() = stream
+                override fun contentType(): MediaType = "application/json".toMediaType()
+                override fun contentLength(): Long = original.encodeToByteArray().size.toLong()
+            }
+            val client = OkHttpClient.Builder()
+                .addInterceptor(MothlightInterceptor(inspector) { clock })
+                .addInterceptor {
+                    hostCalls++
+                    clock += 18
+                    response(it).newBuilder().body(body).build()
+                }.build()
+            client.newCall(Request.Builder().url("https://example.test/items").build()).execute().use {
+                assertSame(body, it.body)
+                assertEquals(if (capture) 1 else 0, bodyReads)
+                assertEquals(original, it.body.string())
+            }
+            assertEquals(1, hostCalls)
+            assertEquals(1, bodyReads)
+            assertEquals(1_618L, clock)
+            val tx = inspector.transactions.value.single()
+            assertEquals(Status.Completed(200, 18), tx.status, "JSON capture enabled: $capture")
+            assertEquals(if (capture) CapturedBody.Text("""{"token":"***","ok":true}""") else CapturedBody.NotCaptured, tx.responseBody)
+        }
+    }
+
+    @Test fun transportFailureUsesTheTimeItWasObserved() {
+        val inspector = NetworkInspector().apply { setEnabled(true) }
+        val failure = IOException("private secret")
+        var clock = 100L
+        val client = OkHttpClient.Builder()
+            .addInterceptor(MothlightInterceptor(inspector) { clock })
+            .addInterceptor {
+                clock += 18
+                throw failure
+            }.build()
+        val caught = assertFailsWith<IOException> {
+            client.newCall(Request.Builder().url("https://example.test").build()).execute()
+        }
+        assertSame(failure, caught)
+        assertEquals(Status.Failed("TransportError", 18), inspector.transactions.value.single().status)
+    }
+
     @Test fun brokenCaptureMetadataDoesNotReplaceSuccessfulResponse() {
         val inspector = NetworkInspector(redactor = Redactor(captureJsonBodies = true))
         inspector.setEnabled(true)
