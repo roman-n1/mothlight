@@ -60,8 +60,11 @@ private val unrecordedSubscription = RoomSubscriptionObservation { }
 /** Observe subscriptions explicitly at the DAO boundary, without dependencies on any Room or Rx version. */
 class RoomSubscriptions internal constructor(
     private val capacity: Int,
-    timeSource: TimeSource = TimeSource.Monotonic,
+    timeSource: TimeSource,
+    private val beforePublish: (Long) -> Unit,
 ) {
+    internal constructor(capacity: Int, timeSource: TimeSource = TimeSource.Monotonic) : this(capacity, timeSource, {})
+
     init { require(capacity > 0) }
 
     private val sequence = MutableStateFlow(0L)
@@ -105,16 +108,20 @@ class RoomSubscriptions internal constructor(
 
     /**
      * Start recording one actual subscription, not the construction of a stream.
+     * A start belongs to the recording window at entry; it cannot cross a clear or pause.
      * Emit before forwarding a value. Record terminal events before callbacks can dispose.
      * A static [label] must not contain SQL, parameters, result values or other private data.
      */
     fun begin(label: String, kind: RoomSubscriptionKind): RoomSubscriptionObservation {
-        if (!snapshot.value.recording) return unrecordedSubscription
+        val admitted = state.value
+        if (!admitted.snapshot.recording) return unrecordedSubscription
+        val window = admitted.captureWindow
         val id = sequence.updateAndGet { it + 1 }
         val record = RoomSubscriptionRecord(id, label.trim().take(120).ifEmpty { "Room" }, kind, RoomSubscriptionStatus.Active, 0)
+        beforePublish(id)
         while (true) {
             val current = state.value
-            if (!current.snapshot.recording) return unrecordedSubscription
+            if (current.captureWindow !== window || !current.snapshot.recording) return unrecordedSubscription
             val records = current.snapshot.records
             val nextSnapshot = current.snapshot.copy(records = (records + record).takeLast(capacity))
             val next = if (records.size < capacity) current.copy(snapshot = nextSnapshot) else {
@@ -135,6 +142,7 @@ class RoomSubscriptions internal constructor(
                     if (record.status == RoomSubscriptionStatus.Active) record.copy(status = RoomSubscriptionStatus.RecordingPaused) else record
                 }),
                 windows = emptyMap(),
+                captureWindow = RoomCaptureWindow(),
             )
         }
     }
@@ -171,7 +179,11 @@ private data class SubscriptionState(
     val snapshot: RoomSubscriptionSnapshot,
     val windows: Map<Long, List<Duration>> = emptyMap(),
     val burstIds: Set<Long> = emptySet(),
+    val captureWindow: RoomCaptureWindow = RoomCaptureWindow(),
 )
+
+// Identity keeps even an empty clear or a pause/resume distinct in the CAS loop.
+private class RoomCaptureWindow
 
 private const val BURST_SIZE = 5
 private val BURST_WINDOW = 1.seconds
