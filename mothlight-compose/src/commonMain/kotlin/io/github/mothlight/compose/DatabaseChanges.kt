@@ -18,13 +18,18 @@ internal data class DatabaseDelta(
     val changes: List<DatabaseRowChange> = emptyList(),
 )
 
-internal fun databaseDelta(previous: DatabasePage, current: DatabasePage, schema: DatabaseSchema): DatabaseDelta {
-    if (schema !is DatabaseSchema.Available || schema.truncated) return DatabaseDelta()
-    if (previous.columns != current.columns) return DatabaseDelta()
+internal fun databaseKeyColumns(columns: List<String>, schema: DatabaseSchema): List<String> {
+    if (schema !is DatabaseSchema.Available || schema.truncated) return emptyList()
     val names = schema.columns.filter { it.primaryKeyPosition > 0 }
         .sortedBy { it.primaryKeyPosition }.map { it.name }
+    return if (names.all { it in columns }) names else emptyList()
+}
+
+internal fun databaseDelta(previous: DatabasePage, current: DatabasePage, schema: DatabaseSchema): DatabaseDelta {
+    if (previous.columns != current.columns) return DatabaseDelta()
+    val names = databaseKeyColumns(current.columns, schema)
+    if (names.isEmpty()) return DatabaseDelta()
     val indices = names.map(current.columns::indexOf)
-    if (indices.isEmpty() || indices.any { it < 0 }) return DatabaseDelta()
 
     fun index(page: DatabasePage): Map<List<DatabaseCell>, List<DatabaseCell>> {
         val indexed = mutableMapOf<List<DatabaseCell>, List<DatabaseCell>>()

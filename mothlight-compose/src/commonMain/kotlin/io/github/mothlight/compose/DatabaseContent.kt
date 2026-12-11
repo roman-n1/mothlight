@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -142,27 +144,39 @@ private fun DatabasePageContent(
         // Restart the cold visible-page flow, whose first emission reads the current state.
         // collectLatest cancels the previous observer before installing its replacement.
         snapshotFlow { refresh }.collectLatest {
+            var firstPage = true
             browser.page(table, offset = offset)
                 .catch { value = PageState.Failed }
                 .collect { page ->
                     val previous = value
-                    if (previous !is PageState.Ready) {
-                        schema = try {
+                    val sameLayout = previous is PageState.Ready && previous.page.columns == page.columns
+                    val keyChanged = if (firstPage || !sameLayout) {
+                        val refreshed = try {
                             source.schema(table)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
                             DatabaseSchema.Unsupported
                         }
-                    }
-                    val compared = databaseDelta(if (previous is PageState.Ready) previous.page else page, page, schema)
-                    val delta = if (previous is PageState.Ready && compared.keyColumns.isNotEmpty() &&
+                        currentCoroutineContext().ensureActive()
+                        val changed = sameLayout &&
+                            databaseKeyColumns(page.columns, schema) != databaseKeyColumns(page.columns, refreshed)
+                        schema = refreshed
+                        changed
+                    } else false
+                    firstPage = false
+
+                    val canCompare = sameLayout && !keyChanged
+                    val previousPage = if (canCompare) previous.page else page
+                    val compared = databaseDelta(previousPage, page, schema)
+                    val delta = if (canCompare && compared.keyColumns.isNotEmpty() &&
                         compared.changes.isEmpty() && previous.delta.keyColumns == compared.keyColumns
                     ) previous.delta else compared
                     value = PageState.Ready(page, delta)
                 }
         }
     }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { refresh++ }, modifier = Modifier.testTag("database-refresh-page")) {
             Text(stringResource(Res.string.database_refresh_page))

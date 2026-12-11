@@ -99,6 +99,9 @@ class DatabaseSchemaUiTest {
 
         onNodeWithTag("database-refresh-page").performClick()
         onNodeWithText("second page after").assertIsDisplayed()
+        onNodeWithTag("database-changes").assertTextContains("Changes (1)").performClick()
+        onNodeWithText("id = 51").assertIsDisplayed()
+        onNodeWithTag("database-changes").performClick()
         runOnIdle { assertEquals(listOf(0, 50, 50), offsets); assertEquals(2, active); fail = true }
         onNodeWithTag("database-refresh-page").performClick()
         onNodeWithText("second page after").assertDoesNotExist()
@@ -107,6 +110,97 @@ class DatabaseSchemaUiTest {
         onNodeWithTag("database-refresh-page").performClick()
         onNodeWithText("second page recovered").assertIsDisplayed()
         runOnIdle { assertEquals(listOf(0, 50, 50, 50, 50), offsets); assertEquals(2, active) }
+    }
+
+    @Test fun layoutChangeStartsAFreshBaselineWithTheRevisedPrimaryKey() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource()
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            onNodeWithText("Draft").assertIsDisplayed()
+
+            runOnIdle { fixture.update(key = "slug", expanded = true, invalidate = true) }
+            onNodeWithText("source").assertIsDisplayed()
+            onNodeWithTag("database-changes").assertTextContains("Changes (0)").performClick()
+            runOnIdle { fixture.update(key = "slug", expanded = true, slug = "new", title = "Final", invalidate = true) }
+            onNodeWithText("slug = new").assertIsDisplayed()
+            onNodeWithText("slug = old").assertIsDisplayed()
+            onNodeWithText("Appeared on page").assertIsDisplayed()
+            onNodeWithText("Left page").assertIsDisplayed()
+            onNodeWithText("Updated").assertDoesNotExist()
+            runOnIdle { assertEquals(2, fixture.schemaReads) }
+        }
+
+    @Test fun manualRefreshWithSameColumnsDoesNotCompareAcrossChangedKeys() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource()
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            onNodeWithText("Draft").assertIsDisplayed()
+            runOnIdle { fixture.update(key = "slug", slug = "new", title = "Final") }
+            onNodeWithTag("database-refresh-page").performClick()
+            onNodeWithText("Final").assertIsDisplayed()
+            onNodeWithTag("database-changes").assertTextContains("Changes (0)").performClick()
+
+            runOnIdle { fixture.update(key = "slug", slug = "new", title = "Edited") }
+            onNodeWithTag("database-refresh-page").performClick()
+            onNodeWithText("slug = new").assertIsDisplayed()
+            onNodeWithText("title · Final → Edited").assertIsDisplayed()
+            onNodeWithText("Updated").assertIsDisplayed()
+            runOnIdle { assertEquals(3, fixture.schemaReads) }
+        }
+
+    @Test fun manualRefreshRecoversOptionalKeyMetadataWithoutLeavingThePage() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource(failOnFirstRead = true)
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            onNodeWithText("Draft").assertIsDisplayed()
+            onNodeWithText("Current page · row matching unavailable").assertIsDisplayed()
+            runOnIdle { fixture.update(key = "id", title = "Final") }
+            onNodeWithTag("database-refresh-page").performClick()
+            onNodeWithText("Final").assertIsDisplayed()
+            onNodeWithText("Current page · rows matched by primary key").assertIsDisplayed()
+            onNodeWithTag("database-changes").assertTextContains("Changes (0)")
+            runOnIdle { assertEquals(2, fixture.schemaReads) }
+        }
+
+    private class ReloadableKeySource(private val failOnFirstRead: Boolean = false) : DatabaseSource {
+        private val revisions = MutableStateFlow(0)
+        private var pageColumns = listOf("id", "slug", "title")
+        private var primaryKey = "id"
+        private var cells = listOf("7", "old", "Draft")
+        var schemaReads = 0
+            private set
+
+        fun update(
+            key: String, expanded: Boolean = false, slug: String = "old", title: String = "Draft",
+            invalidate: Boolean = false,
+        ) {
+            pageColumns = listOf("id", "slug", "title") + if (expanded) listOf("source") else emptyList()
+            primaryKey = key
+            cells = listOf("7", slug, title) + if (expanded) listOf("local") else emptyList()
+            if (invalidate) revisions.value++
+        }
+
+        override suspend fun tables() = listOf("items")
+        override suspend fun page(table: String, limit: Int, offset: Int) =
+            DatabasePage(table, pageColumns, listOf(cells.map { DatabaseCell.Text(it) }), 1, offset, limit)
+        override suspend fun schema(table: String): DatabaseSchema {
+            schemaReads++
+            check(!failOnFirstRead || schemaReads != 1) { "Synthetic metadata failure" }
+            return DatabaseSchema.Available(pageColumns.map { DatabaseColumn(it, "TEXT", true, if (it == primaryKey) 1 else 0) })
+        }
+        override fun changes() = revisions.map { Unit }
     }
 
     @Test fun openedRowKeepsCapturedNamesAndCellsAcrossPageInvalidation() =

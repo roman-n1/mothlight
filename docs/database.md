@@ -69,6 +69,11 @@ grid. **Changes** shows the latest non-empty batch with old and new values,
 as well as rows that appeared or left the page. Other invalidations with no
 visible differences preserve that batch.
 
+The inspector reads key metadata again on manual refresh or when the visible
+column layout changes. A different layout or primary key starts a fresh
+comparison baseline rather than matching rows across the change. Invalidation
+alone doesn't detect key changes that leave the column layout unchanged.
+
 The comparison covers the current page and resets when you change table or
 page, open Schema or leave the inspector. Room may combine writes into one
 invalidation. Rows can cross page boundaries, so appearing and leaving describe
