@@ -107,9 +107,13 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
             ViewerState.Empty -> Text(stringResource(Res.string.report_viewer_empty))
             is ViewerState.Ready -> when (val second = compared) {
                 ViewerState.Empty -> ImportedReportContent(current.report, selection, { selection = it }, Modifier.weight(1f))
-                is ViewerState.Ready -> ReportComparisonContent(current.report, second.report, Modifier.weight(1f)) {
-                    compared = ViewerState.Empty
-                    error = ""
+                is ViewerState.Ready -> ReportComparisonContent(
+                    current.report, second.report, Modifier.weight(1f), canGoBack = !busy,
+                ) {
+                    if (!busy) {
+                        compared = ViewerState.Empty
+                        error = ""
+                    }
                 }
             }
         }
@@ -187,12 +191,13 @@ private fun ReportComparisonContent(
     baseline: ImportedReport,
     compared: ImportedReport,
     modifier: Modifier,
+    canGoBack: Boolean,
     back: () -> Unit,
 ) {
     val result = remember(baseline, compared) { compareImportedReports(baseline, compared) }
     LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            TextButton(onClick = back, modifier = Modifier.testTag("report-compare-back")) {
+            TextButton(onClick = back, enabled = canGoBack, modifier = Modifier.testTag("report-compare-back")) {
                 Text(stringResource(Res.string.report_compare_back))
             }
             Text(stringResource(Res.string.report_compare_order), style = MaterialTheme.typography.bodySmall)
