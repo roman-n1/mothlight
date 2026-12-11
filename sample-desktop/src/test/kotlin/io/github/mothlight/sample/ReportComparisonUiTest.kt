@@ -7,6 +7,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.mothlight.*
 import io.github.mothlight.compose.*
+import kotlinx.coroutines.CompletableDeferred
+import java.io.IOException
 import kotlin.test.*
 
 @OptIn(ExperimentalTestApi::class)
@@ -36,6 +38,68 @@ class ReportComparisonUiTest {
             onNodeWithTag("report-compare-key:reader.refresh.decode").assertDoesNotExist()
             runOnIdle { assertEquals(before, live.operations.value) }
         }
+
+    @Test fun backIsRestoredAfterReadingTheReplacement() = backAfterReplacement(
+        finish = { ReportFileSelection.Bytes(file(OperationStepOutcome.Succeeded, workflow, OperationStatus.Cancelled).encodeToByteArray()) },
+        expectedSecondStatus = "Cancelled",
+    )
+
+    @Test fun backIsRestoredAfterCancellingTheReplacement() = backAfterReplacement(
+        finish = { ReportFileSelection.Cancelled },
+        expectedSecondStatus = "Failed",
+    )
+
+    @Test fun backIsRestoredAfterTheReplacementReadFails() = backAfterReplacement(
+        finish = { throw IOException("synthetic read failure") },
+        expectedSecondStatus = "Failed",
+        failed = true,
+    )
+
+    private fun backAfterReplacement(
+        finish: () -> ReportFileSelection,
+        expectedSecondStatus: String,
+        failed: Boolean = false,
+    ) = runDesktopComposeUiTest(width = 480, height = 720) {
+        val mothlight = Mothlight().apply { setEnabled(true) }
+        val baseline = timeline(OperationStepOutcome.Succeeded).operations.value.single().exportComparableReport(workflow)
+        val second = file(OperationStepOutcome.Failed, workflow)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var calls = 0
+        val tool = reportViewerTool({
+            when (++calls) {
+                1 -> ReportFileSelection.Bytes(baseline.encodeToByteArray())
+                2 -> ReportFileSelection.Bytes(second.encodeToByteArray())
+                3 -> {
+                    entered.complete(Unit)
+                    release.await()
+                    finish()
+                }
+                else -> error("Overlapping file selection")
+            }
+        })
+        setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+        onNodeWithTag("report-viewer-open").performClick()
+        val baselineStepText = onNodeWithTag("report-viewer-step").fetchSemanticsNode().config[SemanticsProperties.Text]
+        onNodeWithTag("report-compare-open").performClick()
+        onNodeWithTag("report-compare-open").performClick()
+        waitUntil { entered.isCompleted }
+        onNodeWithTag("report-compare-back").assertIsNotEnabled()
+        onNodeWithTag("report-viewer-open").assertIsNotEnabled()
+        onNodeWithTag("report-compare-open").assertIsNotEnabled()
+        onNodeWithTag("report-viewer-close").assertIsNotEnabled()
+        runOnIdle { release.complete(Unit) }
+
+        onNodeWithTag("report-compare-back").assertIsEnabled()
+        onNodeWithTag("report-compare-second-status").assertTextEquals("Second report status: $expectedSecondStatus")
+        val error = onNodeWithTag("report-viewer-error")
+        if (failed) error.assertIsDisplayed() else error.assertDoesNotExist()
+        onNodeWithTag("report-compare-back").performClick()
+        error.assertDoesNotExist()
+        onNodeWithTag("report-compare-back").assertDoesNotExist()
+        assertEquals(baselineStepText, onNodeWithTag("report-viewer-step").fetchSemanticsNode().config[SemanticsProperties.Text])
+        runOnIdle { assertEquals(3, calls) }
+    }
 
     @Test fun showsBothReportedStatusesEvenWhenIdenticalCheckpointsCannotExplainTheFailure() =
         runDesktopComposeUiTest(width = 360, height = 680) {
