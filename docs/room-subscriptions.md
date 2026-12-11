@@ -76,9 +76,10 @@ Room 3 articles, publications and bookmarks collections.
   The source and consumer receive the same signals; the recorder does not retry,
   catch-and-swallow errors, or stop subscriptions.
 - Pausing recording ends observation without cancelling app subscriptions.
-  Resuming observes only new subscriptions. Clearing or evicting a record
-  never causes a still-running subscription to reappear. The list is bounded and
-  therefore isn't a complete inventory of live Room observers.
+  Resuming observes only new subscriptions. An observation admitted before a pause
+  or clear cannot appear in the fresh history, even if its wrapper was still
+  starting. Clearing or evicting a record never causes a still-running subscription
+  to reappear. The list is bounded and isn't a complete inventory of live Room observers.
 - The recorder retains a static label (up to 120 characters), local ID, transport,
   status, emission count, and a bounded burst marker. No emission times are
   exported. Use a constant label such as the DAO method name:
