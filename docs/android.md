@@ -100,6 +100,28 @@ fallback and Russian has a complete resource set. Native sample controls use And
 resources. Configure app languages through the host's locale mechanism; the library
 does not change the global application locale.
 
+## Try bundled SQLite in the Android sample
+
+Google's [Android Studio Database Inspector](https://developer.android.com/studio/inspect/database)
+works with Android's system SQLite on API 26 and later, not with SQLite bundled
+into the app. It can run custom SQL on supported databases. If your app uses
+Room with `BundledSQLiteDriver`, Mothlight can browse rows from the same
+app-owned database through its [read-only Room adapter](database.md#room-2-and-room-3).
+It does not attach to other processes, edit rows or run arbitrary SQL.
+
+1. With the [source build prerequisites](../README.md#try-it) installed, start an
+   Android emulator (for example, Android 15/API 35) and run
+   `./gradlew :sample-android:installDebug`.
+2. Launch **Mothlight** and tap **Add database row**.
+3. In the in-app panel, open **Database**, select `demo_items` if needed and
+   look under **Data** for `Demo item #1` on a fresh launch. Tap **Add database
+   row** again while the table is open to see a new row arrive.
+
+The sample's button writes through a Room 2 DAO; the panel reads through
+`RoomDatabaseSource` attached to that same in-memory database. No API key is
+needed. The [Android 15 emulator screenshot](ui-review/mobile-stage5/android-en-light-database.png)
+is from an earlier UI review and shows the database after two inserts.
+
 ## Build and shrinking
 
 ```shell

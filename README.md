@@ -39,6 +39,10 @@ checkpoint with a different outcome. [Reproduce a stale feed after HTTP 200](#le
 Screenshots use synthetic data rendered by the actual Desktop panel. Open an
 image for a full-size view.
 
+**On Android, using Room with bundled SQLite?** [Try inspecting live rows in
+`sample-android`](docs/android.md#try-bundled-sqlite-in-the-android-sample) with no
+API key. [See the Android 15 emulator capture](docs/ui-review/mobile-stage5/android-en-light-database.png).
+
 ## Null-free by design
 
 **Totally null-free contracts. Enforced in CI.**
