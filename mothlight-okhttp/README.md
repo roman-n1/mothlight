@@ -38,4 +38,9 @@ For Retrofit, use `Retrofit.Builder().client(client)`; you do not need a
 Mothlight call adapter. Payload inspection is off by default. Captured
 metadata is for debugging, not authenticated replay.
 
+Recorded duration ends when the downstream interceptor returns a response,
+before Mothlight's optional JSON preview. The bounded preview still reads
+synchronously and may wait for body bytes. The recorded duration is not
+time to first byte, full body-read time, or total time until the caller returns.
+
 **More:** [Android/Retrofit example](../docs/android.md) · [HTTP inspector and redaction](../docs/http-inspector.md).
