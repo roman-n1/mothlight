@@ -1,6 +1,5 @@
 package io.github.mothlight
 
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.*
 
 /**
@@ -29,13 +28,13 @@ class NetworkInspector(
         fun isInterrupted(entry: Retained) = entry.row.status == Status.InProgress && entry.generation != generation
     }
     private val state = MutableStateFlow(Recorder())
-    val enabled: StateFlow<Boolean> = state.projectHttp { it.enabled }
+    val enabled: StateFlow<Boolean> = state.projectState { it.enabled }
     /** Legacy feed; omits interrupted rows rather than reporting them as still in progress. */
-    val transactions: StateFlow<List<NetworkTransaction>> = state.projectHttp { snapshot ->
+    val transactions: StateFlow<List<NetworkTransaction>> = state.projectState { snapshot ->
         snapshot.retained.filterNot(snapshot::isInterrupted).map { it.row }
     }
     /** Read rows and interruption markers together, including after recording resumes. */
-    val captureSnapshot: StateFlow<NetworkCaptureSnapshot> = state.projectHttp { snapshot ->
+    val captureSnapshot: StateFlow<NetworkCaptureSnapshot> = state.projectState { snapshot ->
         NetworkCaptureSnapshot(
             snapshot.retained.map { it.row },
             snapshot.retained.filter(snapshot::isInterrupted).map { it.row.id }.toSet(),
@@ -140,14 +139,3 @@ class NetworkInspector(
         }
     }
 }
-
-@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-private fun <T : Any, U : Any> StateFlow<T>.projectHttp(transform: (T) -> U): StateFlow<U> =
-    object : StateFlow<U> {
-        override val value: U get() = transform(this@projectHttp.value)
-        override val replayCache: List<U> get() = listOf(value)
-        override suspend fun collect(collector: FlowCollector<U>): Nothing {
-            this@projectHttp.map(transform).distinctUntilChanged().collect(collector)
-            error("StateFlow cannot complete")
-        }
-    }

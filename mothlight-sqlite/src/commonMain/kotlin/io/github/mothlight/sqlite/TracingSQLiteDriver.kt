@@ -25,7 +25,7 @@ private class TracingConnection(
     private val nowMillis: () -> Long,
 ) : SQLiteConnection by delegate {
     override fun prepare(sql: String): SQLiteStatement {
-        val timing = if (sql.startsWith(SqlTraceRecorder.PANEL_MARKER)) TraceTiming.Inactive else startTiming(enabled, nowMillis)
+        val timing = if (sql.startsWith(SqlTraceRecorder.PANEL_MARKER)) TraceTiming.Inactive else startTiming(recorder, enabled, nowMillis)
         val statement = delegate.prepare(sql)
         return when (timing) {
             TraceTiming.Inactive -> statement
@@ -55,12 +55,12 @@ private class TracingStatement(
         try { delegate.reset() } catch (failure: Throwable) {
             finishFailed()
             // SQLite can report the previous error and still reset the statement for reuse.
-            timing = try { startTiming({ true }, nowMillis) }
+            timing = try { startTiming(recorder, { true }, nowMillis) }
             catch (_: Throwable) { TraceTiming.Inactive }
             throw failure
         }
         finish()
-        timing = startTiming({ true }, nowMillis)
+        timing = startTiming(recorder, { true }, nowMillis)
     }
     override fun close() {
         try { delegate.close() } catch (failure: Throwable) {
@@ -79,7 +79,7 @@ private class TracingStatement(
         outcome = SqlOutcome.Succeeded
         val started = timing
         if (started !is TraceTiming.Started) return
-        try { recorder.record(sql, started.millis, nowMillis() - started.millis, finishedOutcome) }
+        try { recorder.record(started.window, sql, started.millis, nowMillis() - started.millis, finishedOutcome) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { /* Observation must not fail a completed database operation. */ }
     }
@@ -87,11 +87,14 @@ private class TracingStatement(
 
 private sealed interface TraceTiming {
     data object Inactive : TraceTiming
-    data class Started(val millis: Long) : TraceTiming
+    data class Started(val window: SqlTraceRecorder.CaptureWindow, val millis: Long) : TraceTiming
 }
 
-private fun startTiming(enabled: () -> Boolean, nowMillis: () -> Long): TraceTiming = try {
-    if (enabled()) TraceTiming.Started(nowMillis()) else TraceTiming.Inactive
+private fun startTiming(
+    recorder: SqlTraceRecorder, enabled: () -> Boolean, nowMillis: () -> Long,
+): TraceTiming = try {
+    val window = recorder.captureWindow()
+    if (enabled()) TraceTiming.Started(window, nowMillis()) else TraceTiming.Inactive
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (_: Exception) {
