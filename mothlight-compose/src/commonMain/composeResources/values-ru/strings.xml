@@ -193,6 +193,8 @@
     <string name="saved_logs_no_live_logs">Нет текущих логов для сохранения.</string>
     <string name="saved_logs_no_live_errors">В текущих логах больше нет ошибок.</string>
     <string name="saved_logs_save_failed">Не удалось сохранить отчёт.</string>
+    <string name="saved_logs_save_unconfirmed">Не удалось подтвердить сохранение.</string>
+    <string name="saved_logs_refresh">Обновить архив</string>
     <string name="saved_logs_delete_failed">Не удалось удалить отчёт.</string>
     <string name="saved_logs_share_failed">Не удалось открыть отправку отчёта.</string>
     <string name="database_no_tables">Нет доступных таблиц.</string>

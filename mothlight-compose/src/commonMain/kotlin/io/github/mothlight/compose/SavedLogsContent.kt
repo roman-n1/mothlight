@@ -44,7 +44,7 @@ private sealed interface ArchiveDestination {
 }
 
 private enum class ArchiveFilter { All, WithErrors, NoErrors }
-private enum class ArchiveFeedback { Idle, Empty, NoErrors, SaveFailed, DeleteFailed, ShareFailed }
+private enum class ArchiveFeedback { Idle, Empty, NoErrors, SaveFailed, SaveUnconfirmed, DeleteFailed, ShareFailed }
 
 @Composable
 private fun SavedLogsContent(
@@ -64,7 +64,7 @@ private fun SavedLogsContent(
     var feedback by remember(archive) { mutableStateOf(ArchiveFeedback.Idle) }
     var busy by remember(archive) { mutableStateOf(false) }
 
-    suspend fun reload() {
+    suspend fun readArchive(): ArchiveLoad {
         val result = try {
             ArchiveLoad.Ready(archive.list())
         } catch (_: Exception) {
@@ -72,8 +72,10 @@ private fun SavedLogsContent(
         }
         // Host storage can cancel its own read without cancelling this screen's caller.
         currentCoroutineContext().ensureActive()
-        load = result
+        return result
     }
+
+    suspend fun reload() { load = readArchive() }
 
     fun perform(onFailure: ArchiveFeedback, action: suspend () -> Unit) {
         if (busy) return
@@ -92,6 +94,11 @@ private fun SavedLogsContent(
         }
     }
 
+    fun refresh() = perform(ArchiveFeedback.Idle) {
+        load = ArchiveLoad.Loading
+        reload()
+    }
+
     fun save(scope: SavedLogScope) = perform(ArchiveFeedback.SaveFailed) {
         val content = if (includeText) SavedLogContent.IncludeText else SavedLogContent.MetadataOnly
         when (val capture = prepareSavedLogReport(mothlight.logs.items.value, scope, content, nowMillis())) {
@@ -100,7 +107,24 @@ private fun SavedLogsContent(
             is SavedLogCapture.Ready -> {
                 val report = capture.report
                 val preview = ArchiveDestination.Preview(report, report.exportJson())
-                archive.save(report)
+                try {
+                    archive.save(report)
+                } catch (_: CancellationException) {
+                    // The write may have committed before storage cancelled its own result.
+                    currentCoroutineContext().ensureActive()
+                    includeText = false
+                    val checked = readArchive()
+                    if (checked is ArchiveLoad.Ready) {
+                        load = checked
+                        if (report in checked.reports) {
+                            destination = preview
+                            return@perform
+                        }
+                    }
+                    feedback = ArchiveFeedback.SaveUnconfirmed
+                    return@perform
+                }
+                currentCoroutineContext().ensureActive()
                 includeText = false
                 destination = preview
                 reload()
@@ -113,6 +137,13 @@ private fun SavedLogsContent(
         val message = feedback
         if (message != ArchiveFeedback.Idle) {
             Text(stringResource(message.label()), Modifier.testTag("saved-logs-feedback"), style = MaterialTheme.typography.bodySmall)
+        }
+        if (message == ArchiveFeedback.SaveUnconfirmed) {
+            TextButton(
+                onClick = ::refresh,
+                enabled = !busy,
+                modifier = Modifier.testTag("saved-logs-refresh"),
+            ) { Text(stringResource(Res.string.saved_logs_refresh)) }
         }
         when (val shown = destination) {
             ArchiveDestination.Reports -> SavedReports(
@@ -129,7 +160,7 @@ private fun SavedLogsContent(
                     feedback = ArchiveFeedback.Idle
                     destination = ArchiveDestination.Preview(report, report.exportJson())
                 },
-                onRetry = { perform(ArchiveFeedback.Idle) { load = ArchiveLoad.Loading; reload() } },
+                onRetry = ::refresh,
                 modifier = Modifier.weight(1f),
             )
             is ArchiveDestination.Preview -> {
@@ -333,6 +364,7 @@ private fun ArchiveFeedback.label() = when (this) {
     ArchiveFeedback.Empty -> Res.string.saved_logs_no_live_logs
     ArchiveFeedback.NoErrors -> Res.string.saved_logs_no_live_errors
     ArchiveFeedback.SaveFailed -> Res.string.saved_logs_save_failed
+    ArchiveFeedback.SaveUnconfirmed -> Res.string.saved_logs_save_unconfirmed
     ArchiveFeedback.DeleteFailed -> Res.string.saved_logs_delete_failed
     ArchiveFeedback.ShareFailed -> Res.string.saved_logs_share_failed
 }

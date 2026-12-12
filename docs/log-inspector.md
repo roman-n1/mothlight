@@ -86,6 +86,11 @@ recorded text** option adds capped host-provided tags and messages. It does not
 guarantee redaction. Open the report and review the exact JSON before choosing
 **Share**; nothing is transmitted automatically.
 
+If storage cancels a save while the panel is still open, Mothlight checks the
+archive once. It shows the original preview only if the same report is found.
+Otherwise it shows that the save could not be confirmed and offers a read-only
+refresh. It does not repeat the write or share the report automatically.
+
 The archive keeps at most 12 reports and 512 KiB, evicting older reports as
 needed. The host's `SavedLogStorage` should cap bytes before materializing them
 and atomically replace the previous archive. Opening or deleting an archived

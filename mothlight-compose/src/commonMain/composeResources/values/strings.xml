@@ -193,6 +193,8 @@
     <string name="saved_logs_no_live_logs">There are no current logs to save.</string>
     <string name="saved_logs_no_live_errors">No errors remain in the current logs.</string>
     <string name="saved_logs_save_failed">Could not save the report.</string>
+    <string name="saved_logs_save_unconfirmed">Could not confirm the save.</string>
+    <string name="saved_logs_refresh">Refresh archive</string>
     <string name="saved_logs_delete_failed">Could not delete the report.</string>
     <string name="saved_logs_share_failed">Could not open the share action.</string>
     <string name="database_no_tables">No tables available.</string>
