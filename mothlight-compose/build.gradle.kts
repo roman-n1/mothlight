@@ -32,6 +32,11 @@ kotlin {
             implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.12.2")
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation("org.jetbrains.compose.ui:ui-test:1.12.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+        }
     }
 }
 compose.resources { packageOfResClass = "io.github.mothlight.compose.resources" }
