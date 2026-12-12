@@ -5,6 +5,7 @@ import io.github.mothlight.CapturedBody
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -14,12 +15,14 @@ import kotlinx.coroutines.CancellationException
 class MothlightInterceptor internal constructor(
     private val inspector: NetworkInspector,
     private val nowMillis: () -> Long,
+    private val timeSource: TimeSource,
 ) : Interceptor {
-    constructor(inspector: NetworkInspector) : this(inspector, System::currentTimeMillis)
+    constructor(inspector: NetworkInspector) : this(inspector, System::currentTimeMillis, TimeSource.Monotonic)
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         if (!inspector.enabled.value) return chain.proceed(request)
+        val start = timeSource.markNow()
         val id = inspector.recordStart(
             method = request.method,
             url = request.url.toString(),
@@ -30,18 +33,18 @@ class MothlightInterceptor internal constructor(
         try {
             val response = chain.proceed(request)
             // Measure the observed response before the optional synchronous body peek.
-            val responseAt = nowMillis()
-            inspector.recordSuccess(
+            val elapsedMillis = start.elapsedNow().inWholeMilliseconds
+            inspector.recordSuccessElapsed(
                 id = id,
                 code = response.code,
                 headers = response.headers.names().associateWith { response.headers.values(it).joinToString(", ") },
                 body = capturedBody(response),
-                now = responseAt,
+                elapsedMillis = elapsedMillis,
             )
             return response
         } catch (cause: IOException) {
             // Stable category: no credential-bearing message or reflective class name.
-            inspector.recordFailure(id, "TransportError", nowMillis())
+            inspector.recordFailureElapsed(id, "TransportError", start.elapsedNow().inWholeMilliseconds)
             throw cause
         }
     }

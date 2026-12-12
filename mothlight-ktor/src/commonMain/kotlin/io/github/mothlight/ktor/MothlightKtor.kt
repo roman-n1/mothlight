@@ -21,6 +21,7 @@ import kotlinx.io.Buffer
 import kotlinx.coroutines.CancellationException
 import io.ktor.util.AttributeKey
 import io.ktor.util.date.getTimeMillis
+import kotlin.time.TimeSource
 
 /**
  * Passive Ktor observer adapted from the original Debug panel.
@@ -28,12 +29,15 @@ import io.ktor.util.date.getTimeMillis
  * Use only in development clients. Own one inspector per application/session.
  */
 fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector) =
-    installMothlight(inspector, ::getTimeMillis)
+    installMothlight(inspector, ::getTimeMillis, TimeSource.Monotonic)
 
-internal fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector, nowMillis: () -> Long) {
+internal fun HttpClientConfig<*>.installMothlight(
+    inspector: NetworkInspector, nowMillis: () -> Long, timeSource: TimeSource,
+) {
     install(createClientPlugin("Mothlight") {
         on(Send) { request ->
             if (!inspector.enabled.value) return@on proceed(request)
+            val start = timeSource.markNow()
             val id = inspector.recordStart(
                 method = request.method.value,
                 url = request.url.buildString(),
@@ -47,13 +51,13 @@ internal fun HttpClientConfig<*>.installMothlight(inspector: NetworkInspector, n
             }
             try {
                 val call = proceed(request)
-                inspector.recordSuccess(id, call.response.status.value,
+                inspector.recordSuccessElapsed(id, call.response.status.value,
                     call.response.headers.entries().associate { (name, values) -> name to values.joinToString(", ") },
-                    CapturedBody.NotCaptured, nowMillis())
+                    CapturedBody.NotCaptured, start.elapsedNow().inWholeMilliseconds)
                 call
             } catch (cause: Throwable) {
                 // Stable category: no credential-bearing message or reflective class name.
-                inspector.recordFailure(id, "TransportError", nowMillis())
+                inspector.recordFailureElapsed(id, "TransportError", start.elapsedNow().inWholeMilliseconds)
                 throw cause
             }
         }

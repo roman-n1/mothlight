@@ -99,6 +99,23 @@ class NetworkInspector(
         headers: Map<String, String>,
         body: CapturedBody,
         now: Long,
+    ) = completeWith(id, code, headers, body) { now - it.startedAtMillis }
+
+    /** Complete with an independently measured elapsed duration, not a wall-clock timestamp. */
+    fun recordSuccessElapsed(
+        id: String,
+        code: Int,
+        headers: Map<String, String>,
+        body: CapturedBody,
+        elapsedMillis: Long,
+    ) = completeWith(id, code, headers, body) { elapsedMillis.coerceAtLeast(0) }
+
+    private fun completeWith(
+        id: String,
+        code: Int,
+        headers: Map<String, String>,
+        body: CapturedBody,
+        durationMillis: (NetworkTransaction) -> Long,
     ) {
         if (!state.value.enabled) return
         val scrubbedHeaders = redactor.headers(headers)
@@ -106,7 +123,7 @@ class NetworkInspector(
         updateRow(id) { tx ->
             tx.copy(responseHeaders = scrubbedHeaders,
                 responseBody = if (preview == CapturedBody.NotCaptured) tx.responseBody else preview,
-                status = Status.Completed(code, now - tx.startedAtMillis))
+                status = Status.Completed(code, durationMillis(tx)))
         }
     }
 
@@ -127,6 +144,11 @@ class NetworkInspector(
     /** The host must pass a scrubbed error label, not an exception message containing secrets. */
     fun recordFailure(id: String, error: String, now: Long) {
         updateRow(id) { tx -> tx.copy(status = Status.Failed(error, now - tx.startedAtMillis)) }
+    }
+
+    /** The error label must be scrubbed; elapsed time is independent of the wall-clock start. */
+    fun recordFailureElapsed(id: String, error: String, elapsedMillis: Long) {
+        updateRow(id) { tx -> tx.copy(status = Status.Failed(error, elapsedMillis.coerceAtLeast(0))) }
     }
 
     private fun updateRow(id: String, transform: (NetworkTransaction) -> NetworkTransaction) {
