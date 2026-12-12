@@ -1,0 +1,18 @@
+[
+  {
+    "source": "mothlight-core/src/commonMain/kotlin/io/github/mothlight/LocalSettings.kt",
+    "source_sha256": "ac0d13e819fa99a0d0b12c9574cc8eb8307ae68afbd9562f204d3074a388e277",
+    "mutation": {
+      "sourceFile": "LocalSettings.kt",
+      "mutatedClass": "io.github.mothlight.LocalSettingsSource",
+      "mutatedMethod": "snapshot",
+      "methodDescription": "(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;",
+      "lineNumber": "33",
+      "mutator": "org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE",
+      "indexes/index": "141",
+      "blocks/block": "27",
+      "description": "removed conditional - replaced equality check with false"
+    },
+    "reason": "The exported bytecode bypasses the Elvis replacement of a null map value with MissingLocalSettingValue. The private setting method has no parameter assertion; null and the sentinel both fail every type test and produce Other with Hidden, for both allowed and denied keys."
+  }
+]

@@ -45,7 +45,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           DIFF_BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 scripts/mutation_diff.py --base "$DIFF_BASE" --full-component reports
+        run: python3 scripts/mutation_diff.py --base "$DIFF_BASE" --full-component reports --full-component settings
       - name: Package consumer rules
         run: ./gradlew :mothlight-core:bundleAndroidMainAar :mothlight-compose:bundleAndroidMainAar :mothlight-ktor:bundleAndroidMainAar :mothlight-memory:bundleAndroidMainAar :mothlight-room:bundleAndroidMainAar :mothlight-room3:bundleAndroidMainAar :mothlight-sqlite:bundleAndroidMainAar :mothlight-okhttp:bundleAndroidMainAar :mothlight-crash:bundleAndroidMainAar :mothlight-leaks:bundleAndroidMainAar :mothlight-android:bundleReleaseAar :mothlight-memory:jvmJar
       - run: python3 scripts/check_shrinker.py --artifacts
