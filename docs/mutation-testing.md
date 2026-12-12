@@ -23,6 +23,7 @@ python3 scripts/mutation_diff.py --full-component live-operations
 python3 scripts/mutation_diff.py --full-component http-recorder
 python3 scripts/mutation_diff.py --full-component room-subscriptions
 python3 scripts/mutation_diff.py --full-component websocket-trace
+python3 scripts/mutation_diff.py --full-component websocket-lifecycle
 ```
 
 Run on the commit to check, with a clean checkout and full Git history. The
@@ -67,6 +68,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | HTTP recorder (`NetworkInspector.kt`) | 46/61 | 53/53 |
 | Room subscription recorder (`RoomSubscriptions.kt`) | 42/59 | 54/54 |
 | WebSocket recorder (`WebSocketTrace.kt`) | 41/80 | 72/72 |
+| WebSocket lifecycle model (`WebSocketLifecycle.kt`) | 21/27 | 27/27 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -109,3 +111,8 @@ recorder serves RxJava integrations; their adapter bytecode is not in this scope
 The WebSocket recorder scope checks metadata, guarded publication, pause and
 clear boundaries, bounded incoming/outgoing histories, and input/output preview
 limits. It does not cover the transport adapter or UI bytecode.
+
+The separate WebSocket lifecycle scope covers the first observed close and
+handler outcome, session association across retained and evicted frames, and
+preview policy exposed through session handles. It does not interpret wire
+level delivery or run the transport through mutation testing.
