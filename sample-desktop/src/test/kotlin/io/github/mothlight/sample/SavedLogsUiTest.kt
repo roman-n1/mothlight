@@ -107,6 +107,87 @@ class SavedLogsUiTest {
     }
 
     @Test
+    fun opensTheSamePreviewWhenStorageCommitsBeforeCancelling() = withEnglishLocale {
+        runDesktopComposeUiTest(width = 480, height = 800) {
+            val storage = InterruptedWriteArchive()
+            val archive = SavedLogs(storage)
+            val mothlight = mothlightWithLiveReport()
+            val shared = mutableListOf<Pair<SavedLogReport, String>>()
+            val tool = savedLogsTool(mothlight, archive, { 200 }, { report, json -> shared += report to json })
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("saved-logs-include-text").performClick()
+            onNodeWithTag("saved-logs-save-current").performClick()
+            waitUntil { storage.entered.isCompleted }
+            onNodeWithTag("saved-logs-save-current").assertIsNotEnabled()
+            runOnIdle { storage.finish(commit = true) }
+
+            onNodeWithTag("saved-logs-preview").assertIsDisplayed()
+            onNodeWithTag("saved-logs-share").performClick()
+            val persisted = runOnIdle {
+                assertEquals(1, storage.writes)
+                assertEquals(3, storage.reads)
+                val report = runBlocking { archive.list().single() }
+                assertEquals(report to report.exportJson(), shared.single())
+                assertEquals(SavedLogContent.IncludeText, report.content)
+                report
+            }
+            onNodeWithTag("saved-logs-back").performClick()
+            onNodeWithTag("saved-logs-include-text").assertIsNotSelected()
+            onNodeWithTag("saved-logs-report:${persisted.id}").assertExists()
+        }
+    }
+
+    @Test
+    fun cannotConfirmACancelledWriteWithoutTheReportAndOffersReadOnlyRefresh() = withEnglishLocale {
+        runDesktopComposeUiTest(width = 480, height = 800) {
+            val storage = InterruptedWriteArchive()
+            val archive = SavedLogs(storage)
+            val mothlight = mothlightWithLiveReport()
+            val tool = savedLogsTool(mothlight, archive, { 200 }, { _, _ -> error("Refresh must not share") })
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("saved-logs-save-current").performClick()
+            waitUntil { storage.entered.isCompleted }
+            runOnIdle { storage.finish(commit = false) }
+
+            onNodeWithText("Could not confirm the save.").assertIsDisplayed()
+            onNodeWithTag("saved-logs-preview").assertDoesNotExist()
+            runOnIdle {
+                assertEquals(1, storage.writes)
+                assertEquals(3, storage.reads)
+            }
+            onNodeWithTag("saved-logs-refresh").performClick()
+            onNodeWithText("No saved reports yet.").assertIsDisplayed()
+            runOnIdle {
+                assertEquals(1, storage.writes)
+                assertEquals(4, storage.reads)
+            }
+        }
+    }
+
+    @Test
+    fun leavingTheScreenDuringSaveDoesNotRunAReadBack() = withEnglishLocale {
+        runDesktopComposeUiTest(width = 480, height = 800) {
+            val storage = InterruptedWriteArchive()
+            val archive = SavedLogs(storage)
+            val mothlight = mothlightWithLiveReport()
+            val show = mutableStateOf(true)
+            val tool = savedLogsTool(mothlight, archive, { 200 }, { _, _ -> error("Leaving must not share") })
+            setContent {
+                if (show.value) DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) }
+            }
+            onNodeWithTag("saved-logs-save-current").performClick()
+            waitUntil { storage.entered.isCompleted }
+            runOnIdle { show.value = false }
+            waitUntil { storage.exited.isCompleted }
+            onNodeWithTag("saved-logs-preview").assertDoesNotExist()
+            runOnIdle {
+                assertEquals(1, storage.writes)
+                assertEquals(2, storage.reads)
+            }
+        }
+    }
+
+    @Test
     fun showsCleanAndErrorReportsAndSharesOnlyTheReviewedMetadata() = withEnglishLocale {
         runDesktopComposeUiTest(width = 420, height = 760) {
             val live = listOf(
@@ -192,6 +273,44 @@ class SavedLogsUiTest {
             onNodeWithTag("saved-logs-back").performClick()
             onNodeWithTag("saved-logs-include-text").assertIsNotSelected()
         }
+    }
+}
+
+private fun mothlightWithLiveReport() = Mothlight().apply {
+    setEnabled(true)
+    logs.record(LogEntry("live", 100, LogLevel.ERROR, "Fixture", "synthetic report text"))
+}
+
+private class InterruptedWriteArchive : SavedLogStorage {
+    private var data: SavedLogContents = SavedLogContents.Empty
+    private var pending: SavedLogContents = SavedLogContents.Empty
+    private val writeResult = CompletableDeferred<Unit>()
+    val entered = CompletableDeferred<Unit>()
+    val exited = CompletableDeferred<Unit>()
+    var reads = 0
+        private set
+    var writes = 0
+        private set
+
+    override suspend fun read(): SavedLogContents {
+        reads++
+        return data
+    }
+
+    override suspend fun write(json: String) {
+        writes++
+        pending = SavedLogContents.Json(json)
+        entered.complete(Unit)
+        try {
+            writeResult.await()
+        } finally {
+            exited.complete(Unit)
+        }
+    }
+
+    fun finish(commit: Boolean) {
+        if (commit) data = pending
+        writeResult.cancel()
     }
 }
 
