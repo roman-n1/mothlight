@@ -78,4 +78,139 @@ class WebSocketLifecycleTest {
         assertEquals(3L, trace.outgoing.value.single().sequence)
         assertEquals(2L, trace.outgoing.value.single().sessionId)
     }
+
+    @Test fun standaloneFramesAreUntrackedAndKeepTheirBoundedMetadata() {
+        assertFailsWith<IllegalArgumentException> { WebSocketTrace(0) }
+        assertFailsWith<IllegalArgumentException> { WebSocketTrace(-1) }
+        val trace = WebSocketTrace(2)
+        val label = "w".repeat(128)
+        trace.recordIncoming(label + "ignored", WebSocketFrameKind.Ping, 4, 17)
+        val frames = trace.frames.value
+        assertEquals(listOf(IncomingWebSocketFrame(1, label, WebSocketFrameKind.Ping, 4, 17, CapturedBody.NotCaptured)), frames)
+        assertEquals(WebSocketFrameSession.Untracked, trace.snapshot.value.sessionForFrame(1))
+        assertEquals(label, frames.single().session)
+        assertEquals(4, frames.single().sizeBytes)
+        assertEquals(17L, frames.single().timestampMillis)
+        assertEquals(listOf(frames), trace.frames.replayCache)
+        assertEquals(listOf(trace.snapshot.value), trace.snapshot.replayCache)
+        assertEquals(listOf(emptyList<OutgoingWebSocketSendReturn>()), trace.outgoing.replayCache)
+        assertFailsWith<IllegalArgumentException> { trace.recordIncoming("bad", WebSocketFrameKind.Text, -1, 21) }
+    }
+
+    @Test fun previewRequiresTextOptInAndRespectsInputAndOutputByteLimits() {
+        val secret = CapturedBody.Text("""{"token":0}""")
+        val small = WebSocketTrace(redactor = Redactor(captureJsonBodies = true, bodyLimit = 12))
+        small.recordIncoming("capture", WebSocketFrameKind.Text, 11, 0, secret)
+        assertEquals(CapturedBody.TooLarge, small.frames.value.last().preview)
+        val redacted = """{"token":"***"}"""
+        val exact = WebSocketTrace(redactor = Redactor(captureJsonBodies = true, bodyLimit = redacted.encodeToByteArray().size))
+        exact.recordIncoming("capture", WebSocketFrameKind.Text, 11, 0, secret)
+        assertEquals(CapturedBody.Text(redacted), exact.frames.value.single().preview)
+        val trace = WebSocketTrace(redactor = Redactor(captureJsonBodies = true, bodyLimit = 32))
+        val session = trace.beginSession("s".repeat(129), 10)
+        session.recordIncoming(WebSocketFrameKind.Text, 32, 11, secret)
+        session.recordIncoming(WebSocketFrameKind.Text, 33, 12, secret)
+        session.recordIncoming(WebSocketFrameKind.Binary, 9, 13, secret)
+        session.recordIncoming(WebSocketFrameKind.Text, 33, 14)
+        session.recordIncoming(WebSocketFrameKind.Text, 10, 15, CapturedBody.Text("Ж".repeat(17)))
+        session.recordIncoming(WebSocketFrameKind.Text, 10, 16, CapturedBody.Text("x".repeat(33)))
+        val expected = listOf(CapturedBody.Text("""{"token":"***"}"""), CapturedBody.TooLarge,
+            CapturedBody.NotCaptured, CapturedBody.NotCaptured, CapturedBody.TooLarge, CapturedBody.TooLarge)
+        assertEquals(expected, trace.frames.value.map { it.preview })
+        assertEquals("s".repeat(128), trace.snapshot.value.sessions.single().label)
+        assertEquals(10L, trace.snapshot.value.sessions.single().enteredAtMillis)
+        assertTrue(trace.captureJsonPreviews)
+        assertEquals(32, trace.previewLimitBytes)
+        val default = WebSocketTrace()
+        default.recordIncoming("capture", WebSocketFrameKind.Text, 11, 0, secret)
+        assertEquals(CapturedBody.NotCaptured, default.frames.value.single().preview)
+        assertFalse(default.captureJsonPreviews)
+        assertEquals(8192, WebSocketTrace(redactor = Redactor(bodyLimit = 20_000)).previewLimitBytes)
+    }
+
+    @Test fun disablePredicateAndPauseDoNotAllowOutgoingOrLifecycleUpdates() {
+        var enabled = false
+        val trace = WebSocketTrace(enabled = { enabled })
+        val disabled = trace.beginSession("off", 0)
+        assertFalse(disabled.initiallyRecorded)
+        enabled = true
+        disabled.recordOutgoingSendReturn(WebSocketFrameKind.Text, 1, 1)
+        disabled.finishHandler(WebSocketHandlerState.Returned)
+        assertTrue(trace.outgoing.value.isEmpty())
+        val live = trace.beginSession("on", 2)
+        assertTrue(live.initiallyRecorded)
+        live.recordOutgoingSendReturn(WebSocketFrameKind.Text, -1, 3)
+        live.recordOutgoingSendReturn(WebSocketFrameKind.Ping, 0, 3)
+        enabled = false
+        live.recordOutgoingSendReturn(WebSocketFrameKind.Text, 1, 3)
+        live.recordIncoming(WebSocketFrameKind.Text, 1, 3)
+        live.finishHandler(WebSocketHandlerState.Returned)
+        assertEquals(WebSocketHandlerState.Running, trace.snapshot.value.sessions.single().handler)
+        assertTrue(trace.frames.value.isEmpty())
+        assertTrue(trace.outgoing.value.isEmpty())
+        enabled = true
+        trace.setCaptureEnabled(false)
+        live.recordOutgoingSendReturn(WebSocketFrameKind.Binary, 1, 4)
+        live.finishHandler(WebSocketHandlerState.Returned)
+        trace.setCaptureEnabled(true)
+        live.recordOutgoingSendReturn(WebSocketFrameKind.Binary, 1, 5)
+        assertTrue(trace.outgoing.value.isEmpty())
+        assertTrue(trace.snapshot.value.sessions.single().recordingInterrupted)
+        val fresh = trace.beginSession("new", 6)
+        fresh.recordOutgoingSendReturn(WebSocketFrameKind.Text, 0, 7)
+        val send = trace.outgoing.value.single()
+        assertEquals(OutgoingWebSocketSendReturn(1, 2, "new", WebSocketFrameKind.Text, 0, 7), send)
+        assertEquals("new", send.session)
+        assertEquals(7L, send.timestampMillis)
+        fresh.recordOutgoingSendReturn(WebSocketFrameKind.Binary, 9, 8)
+        assertEquals(9, trace.outgoing.value.last().sizeBytes)
+    }
+
+    @Test fun pauseOnlyMarksSessionsWithAnUnobservedPartAndCombinedBoundariesRejectOldHandles() {
+        val trace = WebSocketTrace()
+        val finished = trace.beginSession("finished", 0)
+        finished.finishHandler(WebSocketHandlerState.Returned)
+        finished.reportClose(WebSocketCloseReport.Reported(1000))
+        val handlerPending = trace.beginSession("handler", 1)
+        handlerPending.reportClose(WebSocketCloseReport.Unavailable)
+        val closePending = trace.beginSession("close", 2)
+        closePending.finishHandler(WebSocketHandlerState.Cancelled)
+        trace.setCaptureEnabled(false)
+        assertEquals(listOf(false, true, true), trace.snapshot.value.sessions.map { it.recordingInterrupted })
+        trace.setCaptureEnabled(true)
+        trace.clear()
+        handlerPending.recordIncoming(WebSocketFrameKind.Binary, 1, 3)
+        closePending.recordOutgoingSendReturn(WebSocketFrameKind.Text, 1, 4)
+        assertTrue(trace.frames.value.isEmpty())
+        assertTrue(trace.outgoing.value.isEmpty())
+    }
+
+    @Test fun incomingAdmissionChecksTheGateAgainBeforePublishing() {
+        var calls = 0
+        val trace = WebSocketTrace(enabled = { ++calls == 1 })
+        trace.recordIncoming("standalone", WebSocketFrameKind.Text, 0, 1)
+        assertEquals(2, calls)
+        assertTrue(trace.frames.value.isEmpty())
+        trace.recordIncoming("disabled", WebSocketFrameKind.Text, -1, 2)
+        assertEquals(3, calls)
+        assertTrue(trace.frames.value.isEmpty())
+    }
+
+    @Test fun sessionAdmissionRechecksAfterAPauseDuringTheGateCallback() {
+        lateinit var trace: WebSocketTrace
+        var injectPause = true
+        trace = WebSocketTrace(enabled = {
+            if (injectPause) {
+                injectPause = false
+                trace.setCaptureEnabled(false)
+            }
+            true
+        })
+        val discarded = trace.beginSession("discard", 4)
+        assertFalse(discarded.initiallyRecorded)
+        assertTrue(trace.snapshot.value.sessions.isEmpty())
+        trace.setCaptureEnabled(true)
+        assertTrue(trace.beginSession("record", 5).initiallyRecorded)
+        assertEquals(1L, trace.snapshot.value.sessions.single().id)
+    }
 }
