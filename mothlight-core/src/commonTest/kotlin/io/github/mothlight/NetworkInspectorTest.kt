@@ -160,4 +160,35 @@ class NetworkInspectorTest {
         assertEquals(Status.Failed("legacy", -982), rows.getValue(legacyFailure).status)
         assertTrue(rows.values.all { it.startedAtMillis == 10_000L })
     }
+
+    @Test fun capacityAndReservedIdsAreExactAcrossDisabledClearAndResume() {
+        assertFailsWith<IllegalArgumentException> { NetworkInspector(0) }
+        assertFailsWith<IllegalArgumentException> { NetworkInspector(-1) }
+        val inspector = NetworkInspector(1)
+        val unread = unreadableHeaders()
+        assertEquals("1", inspector.recordStart("GET", "/off", unread, CapturedBody.NotCaptured, 0))
+        inspector.setEnabled(true)
+        assertEquals("2", inspector.recordStart("GET", "/active", emptyMap(), CapturedBody.NotCaptured, 1))
+        assertEquals(2L, inspector.transactions.value.single().sequenceNumber)
+        inspector.clear()
+        inspector.setEnabled(false)
+        assertEquals("3", inspector.recordStart("GET", "/off-again", unread, CapturedBody.NotCaptured, 2))
+        inspector.setEnabled(true)
+        assertEquals("4", inspector.recordStart("GET", "/fresh", emptyMap(), CapturedBody.NotCaptured, 3))
+        assertEquals(4L, inspector.transactions.value.single().sequenceNumber)
+    }
+
+    @Test fun disabledCompletionsDoNotReadHeadersOrChangeARecordedRow() {
+        val inspector = NetworkInspector().apply { setEnabled(true) }
+        val id = inspector.recordStart("GET", "/pending", emptyMap(), CapturedBody.NotCaptured, 0)
+        inspector.setEnabled(false)
+        val snapshot = inspector.captureSnapshot.value
+        inspector.recordSuccessElapsed(id, 200, unreadableHeaders(), CapturedBody.NotCaptured, 12)
+        inspector.recordFailureElapsed(id, "TransportError", 12)
+        assertEquals(snapshot, inspector.captureSnapshot.value)
+    }
+
+    private fun unreadableHeaders(): Map<String, String> = object : Map<String, String> by emptyMap() {
+        override val entries: Set<Map.Entry<String, String>> get() = error("Disabled capture read headers")
+    }
 }

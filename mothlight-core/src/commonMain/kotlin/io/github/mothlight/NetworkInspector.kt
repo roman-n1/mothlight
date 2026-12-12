@@ -1,6 +1,7 @@
 package io.github.mothlight
 
 import kotlinx.coroutines.flow.*
+import kotlin.math.absoluteValue
 
 /**
  * One bounded HTTP capture view. [interrupted] identifies retained rows whose
@@ -18,14 +19,15 @@ class NetworkInspector(
     val redactor: Redactor = Redactor(),
 ) {
     init { require(capacity > 0) }
-    private data class Retained(val row: NetworkTransaction, val generation: Long)
+    private class CaptureWindow
+    private data class Retained(val row: NetworkTransaction, val window: CaptureWindow)
     private data class Recorder(
         val enabled: Boolean = false,
-        val generation: Long = 0,
+        val window: CaptureWindow = CaptureWindow(),
         val sequence: Long = 0,
         val retained: List<Retained> = emptyList(),
     ) {
-        fun isInterrupted(entry: Retained) = entry.row.status == Status.InProgress && entry.generation != generation
+        fun isInterrupted(entry: Retained) = entry.row.status == Status.InProgress && entry.window !== window
     }
     private val state = MutableStateFlow(Recorder())
     val enabled: StateFlow<Boolean> = state.projectState { it.enabled }
@@ -43,11 +45,11 @@ class NetworkInspector(
 
     /** Pause ends unfinished observations without affecting host requests. Resume starts a new capture window. */
     fun setEnabled(value: Boolean) {
-        state.update { if (it.enabled && !value) it.copy(enabled = false, generation = it.generation + 1)
+        state.update { if (it.enabled && !value) it.copy(enabled = false, window = CaptureWindow())
             else it.copy(enabled = value) }
     }
 
-    fun clear() { state.update { it.copy(generation = it.generation + 1, retained = emptyList()) } }
+    fun clear() { state.update { it.copy(window = CaptureWindow(), retained = emptyList()) } }
 
     /** Record a start with an atomic, monotonically increasing ID, even across clear(). */
     fun recordStart(
@@ -74,13 +76,13 @@ class NetworkInspector(
             status = Status.InProgress,
         )
         state.update { current ->
-            if (!current.enabled || current.generation != start.generation) return@update current
-            val retained = current.retained
-            if (retained.size == capacity && seq < retained.first().row.sequenceNumber) return@update current
-            // A concurrent request can finish redaction first. Retention uses reserved start order.
-            val appended = retained + Retained(tx, start.generation)
-            val ordered = if (retained.isEmpty() || retained.last().row.sequenceNumber < seq) appended
-                else appended.sortedBy { it.row.sequenceNumber }
+            if (!current.enabled || current.window !== start.window) return@update current
+            // Redaction may finish out of order. Insert by the unique reserved sequence.
+            val ordered = current.retained.toMutableList()
+            val match = ordered.binarySearchBy(seq) { it.row.sequenceNumber }
+            // An absent key is encoded as -insertionPoint - 1; an exact match goes just before the new row.
+            val insertionPoint = (match + 1).absoluteValue
+            ordered.add(insertionPoint, Retained(tx, start.window))
             current.copy(retained = ordered.takeLast(capacity))
         }
         return id
@@ -133,11 +135,13 @@ class NetworkInspector(
      * Disabled capture and requests that are from a previous capture window, already failed, cleared or evicted are ignored.
      */
     fun recordResponsePreview(id: String, body: CapturedBody) {
-        if (!state.value.enabled) return
-        val preview = redactor.body(body)
-        if (preview == CapturedBody.NotCaptured) return
+        val preview by lazy(LazyThreadSafetyMode.NONE) { redactor.body(body) }
         updateRow(id) { tx ->
-            if (tx.status is Status.Failed) tx else tx.copy(responseBody = preview)
+            if (tx.status is Status.Failed) tx
+            else {
+                val captured = preview
+                if (captured == CapturedBody.NotCaptured) tx else tx.copy(responseBody = captured)
+            }
         }
     }
 
@@ -153,9 +157,9 @@ class NetworkInspector(
 
     private fun updateRow(id: String, transform: (NetworkTransaction) -> NetworkTransaction) {
         state.update { current ->
-            if (!current.enabled) return@update current
+            // While paused, no retained request belongs to the new window yet.
             current.copy(retained = current.retained.map { entry ->
-                if (entry.row.id != id || entry.generation != current.generation) entry
+                if (entry.row.id != id || entry.window !== current.window) entry
                 else entry.copy(row = transform(entry.row))
             })
         }
