@@ -23,6 +23,7 @@ PACKAGE = re.compile(r"(?m)^\s*package\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*(?:
 HUNK = re.compile(r"(?m)^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 ANDROID_ONLY = {"mothlight-android", "sample-android"}
 FULL_COMPONENTS = {
+    "websocket-trace": ("mothlight-core/src/commonMain/kotlin/io/github/mothlight/WebSocketTrace.kt",),
     "room-subscriptions": ("mothlight-core/src/commonMain/kotlin/io/github/mothlight/RoomSubscriptions.kt",),
     "http-recorder": ("mothlight-core/src/commonMain/kotlin/io/github/mothlight/NetworkInspector.kt",),
     "live-operations": ("mothlight-core/src/commonMain/kotlin/io/github/mothlight/OperationComparison.kt",),
