@@ -17,6 +17,7 @@ older lines of those classes; only changed-line outcomes gate the PR.
 python3 scripts/mutation_diff.py --base origin/main --plan
 python3 scripts/mutation_diff.py --base origin/main
 python3 scripts/mutation_diff.py --full-component reports
+python3 scripts/mutation_diff.py --full-component settings
 ```
 
 Run on the commit to check, with a clean checkout and full Git history. The
@@ -55,6 +56,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | Report import (`ReportImport.kt`, all PIT-emitted classes) | 60/126 | 116/116 |
 | Operation report export (`OperationReport.kt`) | 4/4 | 4/4 |
 | Incident report export (`IncidentReport.kt`) | 45/59 | 60/60 |
+| Local settings JVM snapshot and value policy (`LocalSettings.kt`) | 30/52 | 51/52, one proven equivalent |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -69,3 +71,11 @@ pending, failed and cleared sources, stale or ambiguous log identity,
 disabled capture and pruning links to evicted operations. The required CI check
 runs these complete report scopes, including when a PR changes only their
 tests. None of these report scopes uses an exception.
+
+The local settings scope exercises exact key/preview limits, Unicode filtering,
+stored null and all JVM scalar types, opt-in snapshots and hidden non-scalars.
+The remaining equivalent feeds JVM null rather than an internal sentinel to
+the classifier; both produce `Other` with `Hidden`. The PIT identity and exact
+source hash are in `mothlight-core/pitest-equivalents.json`, and the mutation is
+not counted as killed. The required JVM job checks this scope alongside the
+report scopes; this does not measure the platform storage adapters or rendering.
