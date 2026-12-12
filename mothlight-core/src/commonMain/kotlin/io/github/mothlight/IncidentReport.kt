@@ -23,6 +23,9 @@ class IncidentRecorder(private val timeline: OperationTimeline, private val moth
     val operations get() = timeline.operations
     private val references = MutableStateFlow<Map<OperationId, History>>(emptyMap())
 
+    /** Diagnostics for the bounded incident history, including entries awaiting the next link to prune. */
+    internal val linkedOperationCount: Int get() = references.value.size
+
     fun linkHttp(operation: OperationHandle, inspector: NetworkInspector, id: String) {
         if (inspector !== mothlight.network || !inspector.transactions.value.any { it.id == id }) return
         link(operation, Reference.Http(id))

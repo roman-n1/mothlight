@@ -27,6 +27,7 @@ FULL_COMPONENTS = {
         "mothlight-core/src/commonMain/kotlin/io/github/mothlight/ReportComparison.kt",
         "mothlight-core/src/commonMain/kotlin/io/github/mothlight/ReportImport.kt",
         "mothlight-core/src/commonMain/kotlin/io/github/mothlight/OperationReport.kt",
+        "mothlight-core/src/commonMain/kotlin/io/github/mothlight/IncidentReport.kt",
     ),
 }
 
