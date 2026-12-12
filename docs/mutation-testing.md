@@ -21,6 +21,7 @@ python3 scripts/mutation_diff.py --full-component settings
 python3 scripts/mutation_diff.py --full-component sql-trace
 python3 scripts/mutation_diff.py --full-component live-operations
 python3 scripts/mutation_diff.py --full-component http-recorder
+python3 scripts/mutation_diff.py --full-component room-subscriptions
 ```
 
 Run on the commit to check, with a clean checkout and full Git history. The
@@ -63,6 +64,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | SQL trace recorder (`SqlTraceRecorder.kt`) | 30/39 | 39/39 |
 | Live operation checkpoint comparison (`OperationComparison.kt`) | 13/15 | 15/15 |
 | HTTP recorder (`NetworkInspector.kt`) | 46/61 | 53/53 |
+| Room subscription recorder (`RoomSubscriptions.kt`) | 42/59 | 54/54 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -97,3 +99,7 @@ rendering or the separate comparison of imported reports.
 The full HTTP recorder scope checks reservation IDs, bounded order after late
 publication, pause/clear windows and response outcomes. It does not measure
 the full client adapters, HTTP transports or inspector UI.
+
+The Room subscription scope covers deferred admission, downstream and upstream
+Flow outcomes, retained diagnostics, and the burst/count boundaries. The same
+recorder serves RxJava integrations; their adapter bytecode is not in this scope.
