@@ -151,6 +151,11 @@ Clearing SQL history also discards pending observations from before the clear.
 It does not cancel statements; an execution timed from a subsequent reset can
 appear in the fresh history.
 
+Pausing recording in the panel or with `mothlight.setEnabled(false)` keeps
+existing SQL history and totals. A pending observation from before or during
+the pause is not published after recording resumes. This does not cancel SQL;
+an execution timed from a reset after resuming can be recorded again.
+
 The event feed and distinct-query statistics have independent bounds. Totals
 survive event eviction until their query is evicted or history is cleared.
 Mothlight's own reads carry a marker and are excluded. Repeated SQL is observable;

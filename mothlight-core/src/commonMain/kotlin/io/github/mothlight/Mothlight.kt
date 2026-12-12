@@ -9,10 +9,11 @@ class Mothlight(capacity: Int = 200, redactor: Redactor = Redactor(), memoryOver
     val enabled: StateFlow<Boolean> = network.enabled
     val webSockets = WebSocketTrace(capacity, redactor) { enabled.value }
     val logs = ProbeFeed<LogEntry>(capacity) { enabled.value }
-    val sql = SqlTraceRecorder(capacity, enabled = { enabled.value })
+    val sql = SqlTraceRecorder(capacity, enabled = { enabled.value }).also { it.setCaptureEnabled(enabled.value) }
     val startup = StartupTrace(capacity) { enabled.value }
     val roomSubscriptions = RoomSubscriptions(capacity)
     fun setEnabled(value: Boolean) {
+        sql.setCaptureEnabled(value)
         roomSubscriptions.setEnabled(value)
         network.setEnabled(value)
         webSockets.setCaptureEnabled(value)
