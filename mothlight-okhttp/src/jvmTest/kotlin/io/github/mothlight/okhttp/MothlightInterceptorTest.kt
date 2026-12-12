@@ -14,6 +14,8 @@ import retrofit2.Retrofit
 import retrofit2.http.GET
 import java.io.IOException
 import kotlin.test.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class MothlightInterceptorTest {
     interface Api { @GET("items?token=secret") fun items(): Call<ResponseBody> }
@@ -30,6 +32,7 @@ class MothlightInterceptorTest {
         val result = api.items().execute()
         result.body()!!.use { assertEquals("""{"token":"secret","ok":true}""", it.string()) }
         val tx = inspector.transactions.value.single()
+        assertTrue(tx.startedAtMillis > 0)
         assertIs<Status.Completed>(tx.status)
         assertEquals("https://example.test/items", tx.url)
         assertEquals("***", tx.responseHeaders["set-cookie"] ?: tx.responseHeaders["Set-Cookie"])
@@ -41,6 +44,7 @@ class MothlightInterceptorTest {
             val original = """{"token":"secret","ok":true}"""
             val upstream = Buffer().writeUtf8(original)
             var clock = 100L
+            val time = TestTimeSource()
             var bodyReads = 0
             var hostCalls = 0
             val body = object : ResponseBody() {
@@ -49,6 +53,7 @@ class MothlightInterceptorTest {
                         if (upstream.size > 0) {
                             bodyReads++
                             clock += 1_500
+                            time += 1_500.milliseconds
                         }
                         return upstream.read(sink, byteCount)
                     }
@@ -60,10 +65,11 @@ class MothlightInterceptorTest {
                 override fun contentLength(): Long = original.encodeToByteArray().size.toLong()
             }
             val client = OkHttpClient.Builder()
-                .addInterceptor(MothlightInterceptor(inspector) { clock })
+                .addInterceptor(MothlightInterceptor(inspector, { clock }, time))
                 .addInterceptor {
                     hostCalls++
                     clock += 18
+                    time += 18.milliseconds
                     response(it).newBuilder().body(body).build()
                 }.build()
             client.newCall(Request.Builder().url("https://example.test/items").build()).execute().use {
@@ -84,10 +90,12 @@ class MothlightInterceptorTest {
         val inspector = NetworkInspector().apply { setEnabled(true) }
         val failure = IOException("private secret")
         var clock = 100L
+        val time = TestTimeSource()
         val client = OkHttpClient.Builder()
-            .addInterceptor(MothlightInterceptor(inspector) { clock })
+            .addInterceptor(MothlightInterceptor(inspector, { clock }, time))
             .addInterceptor {
                 clock += 18
+                time += 18.milliseconds
                 throw failure
             }.build()
         val caught = assertFailsWith<IOException> {
@@ -163,5 +171,30 @@ class MothlightInterceptorTest {
             assertEquals(original, it.body.string())
         }
         assertEquals(CapturedBody.TooLarge, inspector.transactions.value.single().responseBody)
+    }
+
+    @Test fun responseAndFailureDurationDoNotUseWallClockCorrections() {
+        for (wallFinish in listOf(9_018L, 20_018L)) {
+            for (fails in listOf(false, true)) {
+                val inspector = NetworkInspector().apply { setEnabled(true) }
+                val failure = IOException("private")
+                var wall = 10_000L
+                val time = TestTimeSource()
+                val client = OkHttpClient.Builder()
+                    .addInterceptor(MothlightInterceptor(inspector, { wall }, time))
+                    .addInterceptor {
+                        wall = wallFinish
+                        time += 18.milliseconds
+                        if (fails) throw failure
+                        response(it)
+                    }.build()
+                val call = client.newCall(Request.Builder().url("https://example.test/clock").build())
+                if (fails) assertSame(failure, assertFailsWith<IOException> { call.execute() })
+                else call.execute().use { assertEquals(200, it.code) }
+                val row = inspector.transactions.value.single()
+                assertEquals(10_000L, row.startedAtMillis)
+                assertEquals(if (fails) Status.Failed("TransportError", 18) else Status.Completed(200, 18), row.status)
+            }
+        }
     }
 }

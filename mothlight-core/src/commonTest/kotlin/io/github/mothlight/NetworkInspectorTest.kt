@@ -135,4 +135,29 @@ class NetworkInspectorTest {
         assertEquals(100, inspector.transactions.value.map { it.id }.toSet().size)
         assertTrue(inspector.transactions.value.all { it.status is Status.Completed })
     }
+
+    @Test fun explicitElapsedTimePreservesStartAndClampsOnlyTheNewPath() {
+        val inspector = NetworkInspector().apply { setEnabled(true) }
+        fun start() = inspector.recordStart("GET", "https://example.test", emptyMap(), CapturedBody.NotCaptured, 10_000)
+        val success = start()
+        inspector.recordSuccessElapsed(success, 200, emptyMap(), CapturedBody.NotCaptured, -17)
+        val failed = start()
+        inspector.recordFailureElapsed(failed, "TransportError", -17)
+        val measured = start()
+        inspector.recordSuccessElapsed(measured, 202, emptyMap(), CapturedBody.NotCaptured, 18)
+        val measuredFailure = start()
+        inspector.recordFailureElapsed(measuredFailure, "TransportError", 23)
+        val legacy = start()
+        inspector.recordSuccess(legacy, 201, emptyMap(), CapturedBody.NotCaptured, 9_018)
+        val legacyFailure = start()
+        inspector.recordFailure(legacyFailure, "legacy", 9_018)
+        val rows = inspector.transactions.value.associateBy { it.id }
+        assertEquals(Status.Completed(200, 0), rows.getValue(success).status)
+        assertEquals(Status.Failed("TransportError", 0), rows.getValue(failed).status)
+        assertEquals(Status.Completed(202, 18), rows.getValue(measured).status)
+        assertEquals(Status.Failed("TransportError", 23), rows.getValue(measuredFailure).status)
+        assertEquals(Status.Completed(201, -982), rows.getValue(legacy).status)
+        assertEquals(Status.Failed("legacy", -982), rows.getValue(legacyFailure).status)
+        assertTrue(rows.values.all { it.startedAtMillis == 10_000L })
+    }
 }

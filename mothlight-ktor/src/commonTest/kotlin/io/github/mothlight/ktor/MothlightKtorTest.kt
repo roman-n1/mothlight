@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.*
 import kotlinx.coroutines.*
 import io.ktor.utils.io.*
 import kotlin.test.*
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MothlightKtorTest {
@@ -129,6 +131,7 @@ class MothlightKtorTest {
             }.bodyAsText())
             advanceUntilIdle()
             val tx = inspector.transactions.value.single()
+            assertTrue(tx.startedAtMillis > 0)
             assertIs<Status.Completed>(tx.status)
             assertEquals(200, assertIs<Status.Completed>(tx.status).code)
             assertEquals("https://example.test/data", tx.url)
@@ -169,14 +172,16 @@ class MothlightKtorTest {
         val responseReceived = CompletableDeferred<Unit>()
         val body = """{"access_token":"private","value":42}"""
         var now = 100L
+        val time = TestTimeSource()
         val engine = MockEngine(MockEngineConfig().apply {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler {
                 now = 112L
+                time += 12.milliseconds
                 respond(channel, HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
             }
         })
-        val client = HttpClient(engine) { installMothlight(inspector) { now } }
+        val client = HttpClient(engine) { installMothlight(inspector, { now }, time) }
         val producer = launch {
             releaseBody.await()
             channel.writeStringUtf8(body)
@@ -200,6 +205,7 @@ class MothlightKtorTest {
             assertContains(report, "\"durationMillis\": 12")
 
             now = 1_600L
+            time += 1_488.milliseconds
             releaseBody.complete(Unit)
             assertEquals(body, call.await())
             advanceUntilIdle()
@@ -235,7 +241,8 @@ class MothlightKtorTest {
             addHandler { respond(channel, HttpStatusCode.OK, headersOf("Content-Type", "application/json")) }
         })
         var now = 100L
-        val client = HttpClient(engine) { installMothlight(inspector) { now } }
+        val time = TestTimeSource()
+        val client = HttpClient(engine) { installMothlight(inspector, { now }, time) }
         val request = async {
             client.prepareGet("https://example.test").execute { response ->
                 received.complete(Unit)
@@ -247,6 +254,7 @@ class MothlightKtorTest {
             received.await()
             val recorded = assertIs<Status.Completed>(inspector.transactions.value.single().status)
             now += 1_500
+            time += 1_500.milliseconds
             releasePrefix.complete(Unit)
             advanceUntilIdle()
             val preview = inspector.transactions.value.single()
@@ -300,6 +308,44 @@ class MothlightKtorTest {
         } finally {
             client.close()
             referenceClient.close()
+        }
+    }
+
+    @Test fun durationAndIncidentDoNotUseWallClockCorrections() = runTest {
+        for (wallFinish in listOf(9_018L, 20_018L)) {
+            for (fails in listOf(false, true)) {
+                val mothlight = Mothlight().apply { setEnabled(true) }
+                val timeline = OperationTimeline()
+                val operation = timeline.begin("clock fixture")
+                val incidents = IncidentRecorder(timeline, mothlight)
+                val failure = IllegalStateException("private")
+                var wall = 10_000L
+                val time = TestTimeSource()
+                val client = HttpClient(MockEngine {
+                    wall = wallFinish
+                    time += 18.milliseconds
+                    if (fails) throw failure
+                    respond("original", HttpStatusCode.OK)
+                }) { installMothlight(mothlight.network, { wall }, time) }
+                try {
+                    if (fails) {
+                        val caught = assertFailsWith<IllegalStateException> {
+                            client.get("https://example.test/clock") { linkMothlightIncident(incidents, operation) }
+                        }
+                        assertEquals(failure.message, caught.message)
+                        operation.fail()
+                    } else {
+                        assertEquals("original", client.get("https://example.test/clock") {
+                            linkMothlightIncident(incidents, operation)
+                        }.bodyAsText())
+                        operation.succeed()
+                    }
+                    val row = mothlight.network.transactions.value.single()
+                    assertEquals(10_000L, row.startedAtMillis)
+                    assertEquals(if (fails) Status.Failed("TransportError", 18) else Status.Completed(200, 18), row.status)
+                    assertContains(assertIs<IncidentPreview.Ready>(incidents.preview(operation.id)).json, "\"durationMillis\": 18")
+                } finally { client.close() }
+            }
         }
     }
 }

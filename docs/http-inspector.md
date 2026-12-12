@@ -18,9 +18,13 @@ duration. Completed records stay, but no old response, failure, or preview is
 added after resume. Paused rows count toward the same bounded history as other
 HTTP rows. Clear removes the whole HTTP history, including paused rows.
 
-For Ktor, the response duration is recorded when the observed send returns.
-An opt-in JSON preview can arrive later without changing that recorded value.
-It is not time-to-first-byte or the time to finish reading the response body.
+Ktor and OkHttp (including Retrofit) measure elapsed time with a monotonic
+clock and keep the request's start stamp as wall time. Changing the system
+clock does not change the recorded duration. The adapters measure to the
+observed response or transport failure, before optional response preview
+work. This is not time-to-first-byte or the time to finish reading the body.
+The existing timestamp-based custom recording methods still take wall time;
+use the elapsed-time methods when you measure the interval separately.
 Clear HTTP clears network history only; Clear built-in captures is in the panel options menu,
 alongside the memory-overlay toggle. Recording remains an independent switch.
 
