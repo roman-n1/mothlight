@@ -213,4 +213,68 @@ class WebSocketLifecycleTest {
         assertTrue(trace.beginSession("record", 5).initiallyRecorded)
         assertEquals(1L, trace.snapshot.value.sessions.single().id)
     }
+
+    @Test fun firstCloseAndFirstHandlerOutcomeAreIndependentAndSticky() {
+        val trace = WebSocketTrace()
+        val finishedFirst = trace.beginSession("handler first", 31)
+        finishedFirst.finishHandler(WebSocketHandlerState.Returned)
+        finishedFirst.finishHandler(WebSocketHandlerState.Failed)
+        assertEquals(WebSocketCloseReport.NotObserved, trace.snapshot.value.sessions.first().close)
+        finishedFirst.reportClose(WebSocketCloseReport.Reported(1001))
+        finishedFirst.reportClose(WebSocketCloseReport.Unavailable)
+
+        val closedFirst = trace.beginSession("close first", 32)
+        closedFirst.reportClose(WebSocketCloseReport.Unavailable)
+        closedFirst.reportClose(WebSocketCloseReport.Reported(1000))
+        assertEquals(WebSocketHandlerState.Running, trace.snapshot.value.sessions.last().handler)
+        closedFirst.finishHandler(WebSocketHandlerState.Cancelled)
+        closedFirst.finishHandler(WebSocketHandlerState.Returned)
+
+        val rows = trace.snapshot.value.sessions
+        assertEquals("handler first", rows.first().label)
+        assertEquals(31L, rows.first().enteredAtMillis)
+        assertEquals(WebSocketHandlerState.Returned, rows.first().handler)
+        val reported = assertIs<WebSocketCloseReport.Reported>(rows.first().close)
+        assertEquals(1001, reported.code)
+        assertFalse(rows.first().recordingInterrupted)
+        assertEquals("close first", rows.last().label)
+        assertEquals(32L, rows.last().enteredAtMillis)
+        assertEquals(WebSocketHandlerState.Cancelled, rows.last().handler)
+        assertEquals(WebSocketCloseReport.Unavailable, rows.last().close)
+        assertFalse(rows.last().recordingInterrupted)
+    }
+
+    @Test fun captureHandleExposesRecorderPreviewPolicyBeforeAndAfterPause() {
+        val enabled = WebSocketTrace(redactor = Redactor(captureJsonBodies = true, bodyLimit = 96))
+        val active = enabled.beginSession("active", 31)
+        assertTrue(active.initiallyRecorded)
+        assertTrue(active.captureJsonPreviews)
+        assertEquals(96, active.previewLimitBytes)
+        enabled.setCaptureEnabled(false)
+        val inactive = enabled.beginSession("inactive", 32)
+        assertFalse(inactive.initiallyRecorded)
+        assertTrue(inactive.captureJsonPreviews)
+        assertEquals(96, inactive.previewLimitBytes)
+        val default = WebSocketTrace().beginSession("not opted in", 33)
+        assertFalse(default.captureJsonPreviews)
+        assertEquals(8192, default.previewLimitBytes)
+    }
+
+    @Test fun appendingFramesKeepsOlderAssociationsUntilEachFrameLeavesTheBuffer() {
+        val trace = WebSocketTrace(2)
+        val first = trace.beginSession("same label", 1)
+        val second = trace.beginSession("same label", 2)
+        first.recordIncoming(WebSocketFrameKind.Text, 4, 3)
+        second.recordIncoming(WebSocketFrameKind.Binary, 5, 4)
+        val before = trace.snapshot.value
+        assertEquals(1L, assertIs<WebSocketFrameSession.Tracked>(before.sessionForFrame(before.frames.first().sequence)).id)
+        assertEquals(2L, assertIs<WebSocketFrameSession.Tracked>(before.sessionForFrame(before.frames.last().sequence)).id)
+        trace.recordIncoming("standalone", WebSocketFrameKind.Ping, 0, 5)
+        val after = trace.snapshot.value
+        assertEquals(listOf(2L, 3L), after.frames.map { it.sequence })
+        assertEquals(WebSocketFrameSession.Untracked, after.sessionForFrame(1))
+        assertEquals(2L, assertIs<WebSocketFrameSession.Tracked>(after.sessionForFrame(2)).id)
+        assertEquals(WebSocketFrameSession.Untracked, after.sessionForFrame(3))
+        assertEquals(1L, assertIs<WebSocketFrameSession.Tracked>(before.sessionForFrame(1)).id)
+    }
 }
