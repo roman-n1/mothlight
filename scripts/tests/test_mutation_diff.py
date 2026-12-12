@@ -78,6 +78,28 @@ class MutationDiffTest(unittest.TestCase):
             self.assertIn("source/Signals.kt:11 NO_COVERAGE", failures[0])
             self.assertEqual(1, len(failures))
 
+    def test_full_component_also_checks_unchanged_and_inlined_mutants(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in mutation_diff.FULL_COMPONENTS["reports"]:
+                f = root / path
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("package demo\n")
+            targets = {}
+            mutation_diff.include_full_components(root, targets, ["reports"])
+            scope = targets["mothlight-core"]
+            self.assertTrue(all(lines is None for _, lines in scope.values()))
+            report = root / "mutations.xml"
+            results = ET.Element("mutations")
+            results.extend([
+                mutant("ReportComparison.kt", "demo.ReportComparisonKt", 66, "KILLED"),
+                mutant("ReportImport.kt", "demo.ReportImportKt", 180, "SURVIVED"),
+            ])
+            ET.ElementTree(results).write(report)
+            counts, failures = mutation_diff.review_report("mothlight-core", report, scope, {})
+            self.assertEqual(1, counts["SURVIVED"])
+            self.assertIn("ReportImport.kt:180 SURVIVED", failures[0])
+
     def test_missing_source_and_timeout_are_not_success(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "mutations.xml"

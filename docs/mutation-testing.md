@@ -16,6 +16,7 @@ older lines of those classes; only changed-line outcomes gate the PR.
 ```sh
 python3 scripts/mutation_diff.py --base origin/main --plan
 python3 scripts/mutation_diff.py --base origin/main
+python3 scripts/mutation_diff.py --full-component reports
 ```
 
 Run on the commit to check, with a clean checkout and full Git history. The
@@ -51,9 +52,14 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | --- | ---: | ---: |
 | Leak snapshot/helpers and Shark adapter | 30/39 | 38/39, one proven equivalent |
 | Offline report comparison (`ReportComparison.kt`, all PIT-emitted classes) | 24/27 | 27/27 |
+| Report import (`ReportImport.kt`, all PIT-emitted classes) | 60/126 | 116/116 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
 The report-comparison pass added tests for a keyed workflow without
 checkpoints and an extra checkpoint on only the compared side; it also
-removed a redundant lookup in an already grouped collection.
+removed a redundant lookup in an already grouped collection. The import
+pass covers format and event dispatch, input limits, and step and checkpoint
+validation; duplicate step traversals were replaced with one validation pass.
+The required CI check also runs both complete report scopes, including when
+a PR changes only their tests. The import/comparison scopes use no exceptions.

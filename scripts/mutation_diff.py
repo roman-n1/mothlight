@@ -22,6 +22,12 @@ PLATFORM_SOURCE_SETS = {"androidMain", "iosMain", "jsMain", "wasmJsMain"}
 PACKAGE = re.compile(r"(?m)^\s*package\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*(?:;|$)")
 HUNK = re.compile(r"(?m)^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 ANDROID_ONLY = {"mothlight-android", "sample-android"}
+FULL_COMPONENTS = {
+    "reports": (
+        "mothlight-core/src/commonMain/kotlin/io/github/mothlight/ReportComparison.kt",
+        "mothlight-core/src/commonMain/kotlin/io/github/mothlight/ReportImport.kt",
+    ),
+}
 
 
 def git(root, *args):
@@ -87,6 +93,22 @@ def plan(root, base, head):
     return targets, platform
 
 
+def include_full_components(root, targets, components):
+    for component in components:
+        for path in FULL_COMPONENTS[component]:
+            file = root / path
+            package = PACKAGE.search(file.read_text(encoding="utf-8"))
+            if not package or source_kind(path) != "jvm":
+                raise ValueError(f"Unclassified full-component JVM source: {path}")
+            module = PurePosixPath(path).parts[0]
+            key = package.group(1), file.name
+            scope = targets.setdefault(module, {})
+            if key in scope and scope[key][0] != path:
+                raise ValueError(f"Ambiguous full-component PIT source identity: {path}")
+            # No line restriction: this scope is already at zero real survivors.
+            scope[key] = path, None
+
+
 def review_report(module, report, targets, allowances):
     root = ET.parse(report).getroot()
     mutants = root.findall("mutation")
@@ -104,7 +126,7 @@ def review_report(module, report, targets, allowances):
         seen_files.add(key)
         path, lines = targets[key]
         line = int(mutant.findtext("lineNumber", "0"))
-        if line not in lines:
+        if lines is not None and line not in lines:
             continue
         parameters = mutant.findtext("methodDescription", "").partition(")")[0]
         if "Landroidx/compose/runtime/Composer;" in parameters:
@@ -162,7 +184,7 @@ def run(root, targets):
         allow_file = root / module / "pitest-equivalents.json"
         allowances = read_allowances(allow_file, root) if allow_file.is_file() else {}
         stats, problems = review_report(module, report_dir / "mutations.xml", files, allowances)
-        print(f"{module}: {dict(stats)}; assertions apply to changed JVM lines only", flush=True)
+        print(f"{module}: {dict(stats)}; checked the selected JVM scope", flush=True)
         failures.extend(problems)
     for problem in failures:
         print(problem, flush=True)
@@ -171,10 +193,13 @@ def run(root, targets):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True)
+    parser.add_argument("--base")
+    parser.add_argument("--full-component", action="append", choices=sorted(FULL_COMPONENTS), default=[])
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args()
+    if not args.base and not args.full_component:
+        parser.error("provide --base or --full-component")
     root = Path(__file__).resolve().parents[1]
     try:
         # Select the actual compiled checkout, not a stale report or a different tree.
@@ -182,14 +207,17 @@ def main():
             raise ValueError("--head must name the checked-out revision")
         if not args.plan and git(root, "status", "--porcelain").strip():
             raise ValueError("Commit or stash working tree changes before running the diff gate")
-        targets, platform = plan(root, args.base, args.head)
+        targets, platform = plan(root, args.base, args.head) if args.base else ({}, [])
+        if args.full_component:
+            include_full_components(root, targets, args.full_component)
         for path in platform:
             print(f"Platform-only; not measured by JVM PIT: {path}")
         for module, files in sorted(targets.items()):
             for path, lines in files.values():
-                print(f"{module}: {path}: {len(lines)} changed lines")
+                scope = "full file" if lines is None else f"{len(lines)} changed lines"
+                print(f"{module}: {path}: {scope}")
         if not targets:
-            print("No changes to Kotlin in JVM source sets.")
+            print("No JVM Kotlin sources selected.")
         return 0 if args.plan else run(root, targets)
     except (OSError, ValueError, KeyError, ET.ParseError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"Mutation diff failed: {error}\n")
