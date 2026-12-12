@@ -142,6 +142,13 @@ private fun ImportedReportContent(report: ImportedReport, selection: Int, select
                 Text(stringResource(Res.string.report_viewer_step, step.sequence.toString(), stringResource(reportOutcome(step.outcome)),
                     step.elapsedMillis.toString()), Modifier.testTag("report-viewer-step"))
                 if (step.label.isNotEmpty()) Text(step.label)
+                for (checkpoint in report.checkpoints) {
+                    if (checkpoint.step.sequence == step.sequence) {
+                        Text(stringResource(Res.string.report_viewer_checkpoint, checkpoint.key.value),
+                            Modifier.testTag("report-viewer-checkpoint"))
+                        break
+                    }
+                }
             }
         }
         if (report.incident) {

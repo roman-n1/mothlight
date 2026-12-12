@@ -65,11 +65,13 @@ snapshot of the entire application. Mothlight does not persist or upload it.
 ## Open a report from another device
 
 Leaf Desktop: open the debug panel, choose **Open report**, then **Open report
-file**. Both `mothlight.operation/1` and `mothlight.incident/1` JSON are
-accepted. Step forward/back through the retained steps; an incident also
-shows its linked event metadata and omitted counts. This opens a read-only
-session, not a restored app state. The file is not uploaded or added to live
-logs, SQL, or Operations. Closing the tool discards the view.
+file**. The viewer accepts `mothlight.operation/1`, `mothlight.incident/1` and
+`mothlight.operation-comparison/1` JSON. Step forward or back through the
+retained steps. If a step has a recorded checkpoint ID, the viewer shows it
+even when only one file is open. An incident also shows its linked event
+metadata and omitted counts. This opens a read-only session, not a restored
+app state. The file is not uploaded or added to live logs, SQL, or Operations.
+Closing the tool discards the view.
 
 For another Compose host, register `reportViewerTool(openFile = { /* host file
 picker */ })` with `mothlightTools(...)`. The host returns

@@ -327,6 +327,7 @@
     <string name="report_viewer_read_failed">Не удалось прочитать выбранный файл.</string>
     <string name="report_viewer_summary">Операция №%1$s · %2$s · %3$s мс</string>
     <string name="report_viewer_step">Шаг %1$s · %2$s · +%3$s мс</string>
+    <string name="report_viewer_checkpoint">Контрольная точка: %1$s</string>
     <string name="report_viewer_events">Связанные события в отчёте</string>
     <string name="report_viewer_omitted_steps">Пропущено шагов: %1$s</string>
     <string name="report_viewer_omitted_links">Пропущено связей: %1$s</string>

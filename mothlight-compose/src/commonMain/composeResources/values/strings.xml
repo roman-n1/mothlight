@@ -327,6 +327,7 @@
     <string name="report_viewer_read_failed">Could not read the selected file.</string>
     <string name="report_viewer_summary">Operation #%1$s · %2$s · %3$s ms</string>
     <string name="report_viewer_step">Step %1$s · %2$s · +%3$s ms</string>
+    <string name="report_viewer_checkpoint">Recorded checkpoint: %1$s</string>
     <string name="report_viewer_events">Linked events in the report</string>
     <string name="report_viewer_omitted_steps">Omitted steps: %1$s</string>
     <string name="report_viewer_omitted_links">Omitted links: %1$s</string>
