@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class SqlTraceRecorderTest {
@@ -98,5 +99,91 @@ class SqlTraceRecorderTest {
         assertEquals("after clear", retained.sql)
         assertEquals(listOf(retained.id), links)
         assertEquals("after clear", recorder.snapshot.value.queries.single().sql)
+    }
+
+    @Test fun pauseAndResumeFenceDeferredExecutionsWithoutEvictingHistory() {
+        val recorder = SqlTraceRecorder()
+        recorder.record("retained", 1, 2)
+        val active = recorder.captureWindow()
+        recorder.setCaptureEnabled(true)
+        assertSame(active, recorder.captureWindow())
+
+        recorder.setCaptureEnabled(false)
+        val paused = recorder.captureWindow()
+        assertNotSame(active, paused)
+        recorder.setCaptureEnabled(false)
+        assertSame(paused, recorder.captureWindow())
+        recorder.record(paused, "paused", 3, 4)
+        assertEquals(listOf("retained"), recorder.snapshot.value.events.map { it.sql })
+
+        recorder.setCaptureEnabled(true)
+        assertNotSame(paused, recorder.captureWindow())
+        recorder.record(active, "before pause", 5, 6)
+        recorder.record(paused, "during pause", 7, 8)
+        recorder.record("resumed", 9, 10)
+        assertEquals(listOf("retained", "resumed"), recorder.snapshot.value.events.map { it.sql })
+        assertEquals(listOf("retained", "resumed"), recorder.snapshot.value.queries.map { it.sql })
+    }
+
+    @Test fun clearingWhilePausedDoesNotResumeRecording() {
+        val recorder = SqlTraceRecorder()
+        recorder.record("old", 0, 1)
+        recorder.setCaptureEnabled(false)
+        val paused = recorder.captureWindow()
+        recorder.clear()
+        assertNotSame(paused, recorder.captureWindow())
+        recorder.record("still paused", 1, 2)
+        assertEquals(SqlTraceSnapshot(), recorder.snapshot.value)
+        recorder.setCaptureEnabled(true)
+        recorder.record("fresh", 2, 3)
+        assertEquals("fresh", recorder.snapshot.value.events.single().sql)
+    }
+
+    @Test fun pauseAndResumeDuringAdmissionCannotPublishOrCallTheLinker() {
+        lateinit var recorder: SqlTraceRecorder
+        var pauseOnRead = true
+        recorder = SqlTraceRecorder(enabled = {
+            if (pauseOnRead) {
+                pauseOnRead = false
+                recorder.setCaptureEnabled(false)
+                recorder.setCaptureEnabled(true)
+            }
+            true
+        })
+        val links = mutableListOf<Long>()
+        recorder.recordWithId("old", 0, 1, SqlOutcome.Succeeded, links::add)
+        assertEquals(SqlTraceSnapshot(), recorder.snapshot.value)
+        assertTrue(links.isEmpty())
+        recorder.recordWithId("fresh", 1, 2, SqlOutcome.Succeeded, links::add)
+        assertEquals(listOf(recorder.snapshot.value.events.single().id), links)
+    }
+
+    @Test fun inspectorOwnsTheSqlCaptureWindowFromStartup() {
+        val mothlight = Mothlight()
+        val initial = mothlight.sql.captureWindow()
+        mothlight.setEnabled(true)
+        assertNotSame(initial, mothlight.sql.captureWindow())
+        mothlight.sql.record(initial, "before enable", 0, 1)
+        val active = mothlight.sql.captureWindow()
+        mothlight.sql.record("retained", 1, 2)
+        mothlight.setEnabled(false)
+        val paused = mothlight.sql.captureWindow()
+        assertNotSame(active, paused)
+        mothlight.setEnabled(true)
+        assertNotSame(paused, mothlight.sql.captureWindow())
+        mothlight.sql.record(active, "stale", 2, 3)
+        mothlight.sql.record("new", 3, 4)
+        assertEquals(listOf("retained", "new"), mothlight.sql.snapshot.value.events.map { it.sql })
+    }
+
+    @Test fun inspectorStillHonorsTheExistingEnabledPredicate() {
+        val mothlight = Mothlight()
+        mothlight.setEnabled(true)
+        mothlight.network.setEnabled(false)
+        mothlight.sql.record("disabled by network", 0, 1)
+        assertEquals(SqlTraceSnapshot(), mothlight.sql.snapshot.value)
+        mothlight.network.setEnabled(true)
+        mothlight.sql.record("enabled", 1, 2)
+        assertEquals("enabled", mothlight.sql.snapshot.value.events.single().sql)
     }
 }
