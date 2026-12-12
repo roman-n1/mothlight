@@ -101,10 +101,13 @@ A custom host can call `snapshot.exportComparableReport(workflow)` and
 show the same preview/confirmation itself.
 
 In **Open report**, choose the baseline file first, then **Compare with
-another file**. Only unique checkpoint keys from the same workflow are
-matched; differences follow the first report's saved order. Both statuses
-reflect each operation at export time, even if the checkpoints cannot be
-compared. Different overall statuses with identical matched outcomes do not
+another file**. Use **Inspect first report** or **Inspect second report** to
+read its steps and any linked incident events, even when comparison is not
+available. **Back to comparison** keeps both files and their selected steps.
+**Return to first report** discards the second file. Only unique checkpoint
+keys from the same workflow are matched; differences follow the first report's
+saved order. Both statuses reflect each operation at export time, even if the
+checkpoints cannot be compared. Different overall statuses with identical matched outcomes do not
 identify a failing checkpoint. When two uniquely matched checkpoints reversed
 order, the viewer shows one pair in both recorded orders. This is separate
 from outcomes and does not imply failure or causality. If nothing can be matched or history is

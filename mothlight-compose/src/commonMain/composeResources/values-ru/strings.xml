@@ -356,6 +356,11 @@
     <string name="report_compare_export_toggle">Включить идентификаторы сценария и шагов для сравнения (без названий)</string>
     <string name="report_compare_open">Сравнить с другим файлом</string>
     <string name="report_compare_back">Вернуться к первому отчёту</string>
+    <string name="report_inspect_first">Посмотреть первый отчёт</string>
+    <string name="report_inspect_second">Посмотреть второй отчёт</string>
+    <string name="report_inspect_back">Вернуться к сравнению</string>
+    <string name="report_inspect_first_title">Первый отчёт</string>
+    <string name="report_inspect_second_title">Второй отчёт</string>
     <string name="report_compare_order">Первый открытый отчёт взят за основу.</string>
     <string name="report_compare_baseline_status">Статус первого отчёта: %1$s</string>
     <string name="report_compare_second_status">Статус второго отчёта: %1$s</string>

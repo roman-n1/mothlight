@@ -35,6 +35,8 @@ private sealed interface ViewerState {
     data class Ready(val report: ImportedReport) : ViewerState
 }
 
+private enum class ReportPairView { Comparison, First, Second }
+
 @Composable
 private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: Modifier) {
     val scope = rememberCoroutineScope()
@@ -43,6 +45,8 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var selection by remember { mutableStateOf(0) }
+    var secondSelection by remember { mutableStateOf(0) }
+    var pairView by remember { mutableStateOf(ReportPairView.Comparison) }
     val tooLarge = stringResource(Res.string.report_viewer_too_large)
     val invalid = stringResource(Res.string.report_viewer_invalid)
     val unsupported = stringResource(Res.string.report_viewer_unsupported)
@@ -60,6 +64,8 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
                         ensureActive()
                         when (result) {
                             is ReportImport.Opened -> if (second) {
+                                secondSelection = 0
+                                pairView = ReportPairView.Comparison
                                 compared = ViewerState.Ready(result.report)
                             } else {
                                 selection = 0
@@ -107,15 +113,51 @@ private fun ReportViewer(openFile: suspend () -> ReportFileSelection, modifier: 
             ViewerState.Empty -> Text(stringResource(Res.string.report_viewer_empty))
             is ViewerState.Ready -> when (val second = compared) {
                 ViewerState.Empty -> ImportedReportContent(current.report, selection, { selection = it }, Modifier.weight(1f))
-                is ViewerState.Ready -> ReportComparisonContent(
-                    current.report, second.report, Modifier.weight(1f), canGoBack = !busy,
-                ) {
-                    if (!busy) {
-                        compared = ViewerState.Empty
-                        error = ""
+                is ViewerState.Ready -> {
+                    ReportPairControls(pairView, enabled = !busy) { if (!busy) pairView = it }
+                    when (pairView) {
+                        ReportPairView.Comparison -> ReportComparisonContent(
+                            current.report, second.report, Modifier.weight(1f), canGoBack = !busy,
+                        ) {
+                            if (!busy) {
+                                compared = ViewerState.Empty
+                                error = ""
+                            }
+                        }
+                        ReportPairView.First ->
+                            ImportedReportContent(current.report, selection, { selection = it }, Modifier.weight(1f))
+                        ReportPairView.Second ->
+                            ImportedReportContent(second.report, secondSelection, { secondSelection = it }, Modifier.weight(1f))
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReportPairControls(view: ReportPairView, enabled: Boolean, navigate: (ReportPairView) -> Unit) {
+    when (view) {
+        ReportPairView.Comparison -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                enabled = enabled, onClick = { navigate(ReportPairView.First) },
+                modifier = Modifier.testTag("report-inspect-first"),
+            ) { Text(stringResource(Res.string.report_inspect_first)) }
+            TextButton(
+                enabled = enabled, onClick = { navigate(ReportPairView.Second) },
+                modifier = Modifier.testTag("report-inspect-second"),
+            ) { Text(stringResource(Res.string.report_inspect_second)) }
+        }
+        ReportPairView.First, ReportPairView.Second -> {
+            TextButton(
+                enabled = enabled, onClick = { navigate(ReportPairView.Comparison) },
+                modifier = Modifier.testTag("report-inspect-back"),
+            ) { Text(stringResource(Res.string.report_inspect_back)) }
+            Text(
+                stringResource(if (view == ReportPairView.First) Res.string.report_inspect_first_title
+                    else Res.string.report_inspect_second_title),
+                style = MaterialTheme.typography.titleSmall,
+            )
         }
     }
 }
