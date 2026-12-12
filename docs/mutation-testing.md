@@ -1,0 +1,59 @@
+# Mutation testing
+
+A pull request should not introduce surviving non-equivalent mutations on JVM
+logic. The required `jvm-android` check reports and blocks any survivor, uncovered
+mutant, timeout, or unexpected status on changed lines. It also fails on a
+missing report or a changed JVM source file absent from the report. An unchanged
+legacy survivor in a modified file remains visible in HTML/XML, but does not
+block that change. Improve those separately, a component at a time.
+
+The runner compiles the changed modules, matches each source to JVM classes by
+their package and compiled `SourceFile` attribute, and uses those exact classes
+as PIT targets. It still runs the owning module's unit tests, including tests
+whose names do not resemble the changed class. PIT may generate mutations on
+older lines of those classes; only changed-line outcomes gate the PR.
+
+```sh
+python3 scripts/mutation_diff.py --base origin/main --plan
+python3 scripts/mutation_diff.py --base origin/main
+```
+
+Run on the commit to check, with a clean checkout and full Git history. The
+first command lists the source scope; the second runs the module JVM tests and
+PIT. See `<module>/build/reports/pitest-diff/index.html`, or the CI test-results
+artifact. The diff uses the merge base and marks post-change lines. For a pure
+deletion within a file it checks the adjacent surviving lines; removed files
+can only be checked for regression by the ordinary tests. Reports are fresh,
+with separate directories from full-component reports.
+
+PIT measures Kotlin compiled for JVM (including shared Kotlin compiled for
+that target), using the configured operators. Compose rendering methods
+identified by a compiled `Composer` parameter are reported separately rather
+than credited as tested. Put decisions in ordinary testable Kotlin functions;
+a package name or an exemption annotation alone does not exclude them.
+It checks generated mutants,
+not that every executable line was reached. It runs the whole owning
+module's test suite; tests should assert observable behavior. Don't change
+code or filters just to raise the number. If PIT reports no mutations at all
+for a changed source, inspect the compiler/target selection rather than
+assuming the code was exercised. A genuine equivalence must be demonstrated
+and matched by exact bytecode identity and current source hash, not waived by
+a broad percentage or class exclusion.
+
+Android-only, iOS, JS and Wasm source sets are listed as platform-only; normal
+platform verification still applies. These source sets do not gain mutation
+coverage from the JVM gate. The full-component leak job remains separate: see
+[`mothlight-leaks`](../mothlight-leaks/README.md).
+
+## Rollout
+
+| Component and measured JVM scope | Before | After |
+| --- | ---: | ---: |
+| Leak snapshot/helpers and Shark adapter | 30/39 | 38/39, one proven equivalent |
+| Offline report comparison (`ReportComparison.kt`, all PIT-emitted classes) | 24/27 | 27/27 |
+
+These are measured scopes, not whole-module or whole-library scores. The
+first pilot stays green only when all real mutants in its scope are killed.
+The report-comparison pass added tests for a keyed workflow without
+checkpoints and an extra checkpoint on only the compared side; it also
+removed a redundant lookup in an already grouped collection.

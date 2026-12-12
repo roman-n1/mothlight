@@ -31,12 +31,7 @@ def mutation_key(mutation):
     return tuple(value[0] for value in values)
 
 
-def review_mutations(report, reviews, repo_root):
-    root = ET.parse(report).getroot()
-    mutants = root.findall("mutation")
-    if root.tag != "mutations" or not mutants:
-        raise ValueError("expected a non-empty PIT mutations report")
-
+def read_allowances(reviews, repo_root):
     allowances = {}
     for review in json.loads(reviews.read_text(encoding="utf-8")):
         fields = review["mutation"]
@@ -48,6 +43,16 @@ def review_mutations(report, reviews, repo_root):
         if key in allowances or not review["reason"].strip():
             raise ValueError(f"duplicate or unexplained equivalence: {key}")
         allowances[key] = review["reason"]
+    return allowances
+
+
+def review_mutations(report, reviews, repo_root):
+    root = ET.parse(report).getroot()
+    mutants = root.findall("mutation")
+    if root.tag != "mutations" or not mutants:
+        raise ValueError("expected a non-empty PIT mutations report")
+
+    allowances = read_allowances(reviews, repo_root)
 
     counts = Counter(mutant.get("status", "UNKNOWN") for mutant in mutants)
     reviewed = 0

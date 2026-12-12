@@ -62,14 +62,16 @@ fun compareImportedReports(baseline: ImportedReport, compared: ImportedReport): 
     val right = compared.checkpoints.groupBy { it.key }
     var matched = 0
     val differences = buildList {
-        baseline.checkpoints.forEach { checkpoint ->
-            if (left[checkpoint.key].orEmpty().size != 1) return@forEach
-            val candidates = right[checkpoint.key].orEmpty()
-            if (candidates.size != 1) return@forEach
+        // groupBy preserves the first appearance of each key in the baseline.
+        for ((key, group) in left) {
+            if (group.size != 1) continue
+            val candidates = right[key].orEmpty()
+            if (candidates.size != 1) continue
+            val original = group.single().step
             val other = candidates.single().step
             matched++
-            if (checkpoint.step.outcome != other.outcome)
-                add(ImportedCheckpointDifference(checkpoint.key, checkpoint.step, other))
+            if (original.outcome != other.outcome)
+                add(ImportedCheckpointDifference(key, original, other))
         }
     }
     if (matched == 0) return ImportedReportComparison.Unavailable(ReportComparisonError.NoSharedCheckpoints)

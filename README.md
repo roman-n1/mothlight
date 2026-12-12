@@ -359,6 +359,9 @@ settings and Compose/native Android View integration. It reports memory usage.
 
 ## Development
 
+[Mutation testing](docs/mutation-testing.md) explains the JVM pull-request gate
+and the full-component reports.
+
 Library contracts use explicit domain states instead of nullable values or
 `Optional` containers. See the [null-free contracts and migration guide](docs/null-contracts.md).
 
