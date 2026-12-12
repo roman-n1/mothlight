@@ -42,4 +42,7 @@
     <string name="report_open_file">Open Mothlight report</string>
     <string name="report_save_file">Save Mothlight operation report</string>
     <string name="report_save_failed">Could not save the report. Choose a new file name and try again.</string>
+    <string name="leaks_lab_title">Memory leak lab · synthetic data</string>
+    <string name="leaks_lab_load">Load synthetic analysis</string>
+    <string name="leaks_lab_empty">Show empty analysis</string>
 </resources>

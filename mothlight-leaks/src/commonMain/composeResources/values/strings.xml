@@ -1,0 +1,21 @@
+<resources>
+    <string name="leaks_title">Memory leaks</string>
+    <string name="leaks_waiting">No completed analysis yet. Connect a heap analyzer to this panel.</string>
+    <string name="leaks_failed">The latest heap analysis failed.</string>
+    <string name="leaks_empty">The latest heap analysis reported no leak groups.</string>
+    <string name="leaks_select">Select a group to view its retention path.</string>
+    <string name="leaks_back">Back to leak groups</string>
+    <string name="leaks_groups">Leak groups shown: %1$s</string>
+    <string name="leaks_omitted_groups">Groups not shown: %1$s</string>
+    <string name="leaks_application">Application · paths: %1$s</string>
+    <string name="leaks_library">Library · paths: %1$s</string>
+    <string name="leaks_selected">Selected</string>
+    <string name="leaks_path">Retention path</string>
+    <string name="leaks_representative">One representative path from this group.</string>
+    <string name="leaks_root">GC root: %1$s</string>
+    <string name="leaks_edge">%1$s → %2$s</string>
+    <string name="leaks_suspect">Suspect reference</string>
+    <string name="leaks_omitted_references">References not shown: %1$s</string>
+    <string name="leaks_retained">Retained object: %1$s</string>
+    <string name="leaks_unknown">Identifier unavailable</string>
+</resources>

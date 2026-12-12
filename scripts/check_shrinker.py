@@ -5,7 +5,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ["core", "compose", "ktor", "memory", "room", "room3", "sqlite", "okhttp", "crash"]
+MODULES = ["core", "compose", "ktor", "memory", "room", "room3", "sqlite", "okhttp", "crash", "leaks"]
 
 
 def check_sources():

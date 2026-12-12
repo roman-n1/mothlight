@@ -21,6 +21,14 @@ import kotlinx.coroutines.sync.withLock
 import org.jetbrains.compose.resources.stringResource
 
 fun main() = application {
+    val leaksLab = System.getenv("MOTHLIGHT_LEAKS_LAB") == "1"
+    if (leaksLab) {
+        Window(onCloseRequest = ::exitApplication, title = "Mothlight · Memory leaks",
+            state = rememberWindowState(width = 950.dp, height = 720.dp)) {
+            DemoTheme(false) { LeakLab() }
+        }
+        return@application
+    }
     Window(onCloseRequest = ::exitApplication, title = "Лист · Mothlight demo",
         state = rememberWindowState(width = 1240.dp, height = 900.dp)) {
         var dark by remember { mutableStateOf(false) }

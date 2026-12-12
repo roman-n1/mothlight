@@ -1,5 +1,9 @@
 # Memory usage overlay
 
+For objects retained after a heap analysis, see the optional
+[Memory leaks viewer](../mothlight-leaks/README.md). This overlay shows usage,
+not retention paths.
+
 The panel's **Show memory usage** switch belongs to `mothlight.memoryOverlay`.
 It starts off, is independent of event recording, and is not reset by `clear()`.
 Each Mothlight instance owns its setting. No global registry or architecture

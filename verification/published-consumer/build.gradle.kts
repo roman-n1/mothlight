@@ -7,6 +7,7 @@ kotlin { jvmToolchain(21) }
 
 val mothlightVersion = providers.gradleProperty("mothlightVersion").get()
 dependencies {
+    implementation("io.github.roman-n1.mothlight:mothlight-leaks:$mothlightVersion")
     implementation("io.github.roman-n1.mothlight:mothlight-core:$mothlightVersion")
     implementation("io.github.roman-n1.mothlight:mothlight-compose:$mothlightVersion")
     implementation("io.github.roman-n1.mothlight:mothlight-ktor:$mothlightVersion")

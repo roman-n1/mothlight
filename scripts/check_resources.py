@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASES = (
     "mothlight-compose/src/commonMain/composeResources",
     "mothlight-crash/src/commonMain/composeResources",
+    "mothlight-leaks/src/commonMain/composeResources",
     "sample-crash-desktop/src/main/composeResources",
     "sample-desktop/src/main/composeResources",
     "sample-android/src/main/res",

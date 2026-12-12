@@ -4,6 +4,7 @@ dependencies {
     implementation("androidx.sqlite:sqlite-bundled:2.7.1")
     ksp("androidx.room3:room3-compiler:3.0.3")
     implementation(project(":mothlight-compose"))
+    implementation(project(":mothlight-leaks"))
     implementation(project(":mothlight-ktor"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.9.0")
