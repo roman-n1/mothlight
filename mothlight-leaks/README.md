@@ -66,3 +66,28 @@ MOTHLIGHT_LEAKS_LAB=1 ./gradlew :sample-desktop:run
 Load the synthetic analysis and select a group. Resize the window to switch
 between the list/detail dock and phone-width navigation. The lab doesn't use
 the normal Leaf database, request the DEV API, run GC, or generate heap dumps.
+
+## Mutation tests
+
+From the repository root, with the regular build toolchain:
+
+```shell
+./gradlew :mothlight-leaks:pitest
+python3 scripts/check_mutations.py mothlight-leaks/build/reports/pitest/mutations.xml mothlight-leaks/pitest-equivalents.json
+```
+
+[CI](../.github/workflows/verify.yml) runs both commands and uploads HTML and XML
+as `mutation-leaks-report`. Locally, open
+`mothlight-leaks/build/reports/pitest/index.html` to see the individual changes.
+
+The pilot measures only the JVM bytecode for `LeakResults`, its identifier and
+omission helpers, and `acceptSharkAnalysis`. It doesn't measure Compose, generated
+data-class methods, Android lifecycle wiring, iOS, or web. PIT 1.30.2 uses its
+default mutation operators and the Kotlin 0.4.0 bytecode filters. There were
+30 actual kills out of 39 before strengthening the tests, and 38 out of 39
+after. The remaining mutant is a reviewed equivalence, not a kill or
+missing coverage: the uppercase range would accept `[`, which the existing
+punctuation allowlist already accepts. Its bytecode identity and source digest
+are recorded in `pitest-equivalents.json`; changing the source requires review
+so stale or unrelated mutants cannot use the exception. An uncovered mutant,
+timeout, or other non-killed result fails the check.

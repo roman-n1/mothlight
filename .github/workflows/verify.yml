@@ -100,3 +100,28 @@ jobs:
           name: windows-memory-test-results
           path: |
             mothlight-memory/build/test-results/
+
+  mutation-leaks:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run PIT on the leak model and Shark adapter
+        run: ./gradlew :mothlight-leaks:pitest --console=plain
+      - name: Verify mutation results
+        run: python3 scripts/check_mutations.py mothlight-leaks/build/reports/pitest/mutations.xml mothlight-leaks/pitest-equivalents.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-leaks-report
+          path: mothlight-leaks/build/reports/pitest/

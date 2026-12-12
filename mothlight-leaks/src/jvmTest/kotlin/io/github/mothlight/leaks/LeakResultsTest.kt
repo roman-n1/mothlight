@@ -24,6 +24,7 @@ class LeakResultsTest {
         results.acceptSharkAnalysis(analysis)
         val current = assertIs<LeakSnapshot.Analyzed>(results.snapshot.value)
         assertEquals(listOf(LeakKind.Application, LeakKind.Library), current.findings.map { it.kind })
+        assertEquals(0, current.omittedGroups)
         assertEquals(2, current.findings.first().instances)
         assertEquals("STICKY_CLASS", current.findings.first().root)
         assertEquals("demo.Retained", current.findings.first().retainedClass)
@@ -79,6 +80,63 @@ class LeakResultsTest {
         assertEquals(LeakSnapshot.Analyzed(emptyList(), 0), results.snapshot.value)
         results.clear()
         assertIs<LeakSnapshot.NotAnalyzed>(results.snapshot.value)
+    }
+
+    @Test fun acceptsIdentifierBoundariesAndRejectsCharactersOutsideTheAllowlist() {
+        val identifiers = listOf("a", "z", "A", "Z", "0", "9", "_.$[]<>-;", "X".repeat(160))
+        val notIdentifiers = listOf("", "X".repeat(161), "`", "{", "@", ":", "/", "é", "a\n", ":;")
+        val results = LeakResults()
+        val findings = (identifiers + notIdentifiers).map { value ->
+            LeakFinding(LeakKind.Library, value, -1, value, listOf(LeakReference(value, value, false, value)))
+        }
+        results.replace(findings, omittedGroups = -1)
+        val current = assertIs<LeakSnapshot.Analyzed>(results.snapshot.value)
+        assertEquals(0, current.omittedGroups)
+        val expected = identifiers + List(notIdentifiers.size) { "" }
+        assertEquals(expected, current.findings.map { it.retainedClass })
+        assertEquals(expected, current.findings.map { it.root })
+        assertEquals(expected.map { LeakReference(it, it, false, it) }, current.findings.map { it.references.single() })
+        assertTrue(current.findings.all { it.instances == 1 })
+    }
+
+    @Test fun neverReportsNegativeOmissionsAndSaturatesOverflow() {
+        val edges = List(49) { LeakReference("demo.Cache", "ref", false) }
+        val group = LeakFinding(LeakKind.Application, "demo.Screen", 1, "STICKY_CLASS", edges,
+            omittedReferences = Int.MAX_VALUE)
+        val results = LeakResults()
+        results.replace(List(41) { group }, omittedGroups = Int.MAX_VALUE)
+        val overflow = assertIs<LeakSnapshot.Analyzed>(results.snapshot.value)
+        assertEquals(Int.MAX_VALUE, overflow.omittedGroups)
+        assertEquals(Int.MAX_VALUE, overflow.findings.first().omittedReferences)
+        results.replace(listOf(group.copy(references = emptyList(), omittedReferences = Int.MIN_VALUE)),
+            omittedGroups = Int.MIN_VALUE)
+        val negative = assertIs<LeakSnapshot.Analyzed>(results.snapshot.value)
+        assertEquals(0, negative.omittedGroups)
+        assertEquals(0, negative.findings.single().omittedReferences)
+    }
+
+    @Test fun countsOmittedSharkGroupsAndReferencesIncludingEmptyPaths() {
+        val root = traceObject("demo.Root", LeakTraceObject.LeakingStatus.NOT_LEAKING)
+        val retained = traceObject("demo.Leaked", LeakTraceObject.LeakingStatus.LEAKING)
+        val full = LeakTrace(LeakTrace.GcRootType.THREAD_OBJECT, List(50) { index ->
+            LeakTraceReference(root, ReferenceType.INSTANCE_FIELD, "demo.Root", "field$index")
+        }, retained)
+        val results = LeakResults()
+        results.acceptSharkAnalysis(HeapAnalysisSuccess(
+            File("unused.hprof"), createdAtTimeMillis = 0, analysisDurationMillis = 1,
+            metadata = emptyMap(),
+            applicationLeaks = listOf(ApplicationLeak(emptyList())) + List(41) { ApplicationLeak(listOf(full)) },
+            libraryLeaks = List(3) {
+                LibraryLeak(listOf(full), ReferencePattern.InstanceFieldPattern("demo.Root", "known"), "unused")
+            },
+            unreachableObjects = emptyList(),
+        ))
+        val current = assertIs<LeakSnapshot.Analyzed>(results.snapshot.value)
+        assertEquals(39, current.findings.size)
+        assertEquals(6, current.omittedGroups)
+        val group = current.findings.first()
+        assertEquals(2, group.omittedReferences)
+        assertEquals((0..47).map { LeakReference("demo.Root", "field$it", false, "demo.Root") }, group.references)
     }
 
     private fun traceObject(name: String, status: LeakTraceObject.LeakingStatus) =

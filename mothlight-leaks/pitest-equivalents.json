@@ -1,0 +1,18 @@
+[
+  {
+    "source": "mothlight-leaks/src/commonMain/kotlin/io/github/mothlight/leaks/LeakResults.kt",
+    "source_sha256": "2921d64d0d4e6fbf1b8707119e7b87dd74068558124e5fa477a83b17e22f6391",
+    "mutation": {
+      "sourceFile": "LeakResults.kt",
+      "mutatedClass": "io.github.mothlight.leaks.LeakResultsKt",
+      "mutatedMethod": "identifier",
+      "methodDescription": "(Ljava/lang/String;)Ljava/lang/String;",
+      "lineNumber": "67",
+      "mutator": "org.pitest.mutationtest.engine.gregor.mutators.ConditionalsBoundaryMutator",
+      "indexes/index": "75",
+      "blocks/block": "18",
+      "description": "changed conditional boundary"
+    },
+    "reason": "The compiled uppercase interval compares the character to 91 ('[') with <. The mutant makes this <=, adding only '[', which the independent punctuation allowlist already accepts."
+  }
+]
