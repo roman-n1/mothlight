@@ -32,8 +32,8 @@ internal fun LeakLab() {
 
 private val demoFindings = listOf(
     LeakFinding(LeakKind.Application, "demo.ReaderScreen", 2, "STICKY_CLASS", listOf(
-        LeakReference("demo.ScreenCache", "active", false),
-        LeakReference("demo.CallbackRegistry", "listener", true),
+        LeakReference("demo.ScreenCache", "active", false, "demo.ScreenCache", isStaticField = true),
+        LeakReference("demo.CallbackRegistry", "listener", true, "demo.BaseRegistry"),
     )),
     LeakFinding(LeakKind.Library, "demo.LegacyView", 1, "THREAD_OBJECT", listOf(
         LeakReference("demo.LegacyWorker", "oldView", true),

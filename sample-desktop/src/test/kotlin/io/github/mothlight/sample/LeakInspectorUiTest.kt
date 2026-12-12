@@ -29,7 +29,11 @@ class LeakInspectorUiTest {
         onNodeWithText("No completed analysis yet.", substring = true).assertIsDisplayed()
         runOnIdle { results.replace(listOf(
             LeakFinding(LeakKind.Application, "demo.Screen", 2, "STICKY_CLASS",
-                listOf(LeakReference("demo.Cache", "screen", true)), omittedReferences = 3),
+                listOf(
+                    LeakReference("demo.Cache", "screen", true, "demo.BaseCache"),
+                    LeakReference("demo.Cache", "registry", false, "demo.Cache", isStaticField = true),
+                    LeakReference("demo.Listener", "<local>", false),
+                ), omittedReferences = 3),
             LeakFinding(LeakKind.Library, "demo.View", 1, "THREAD_OBJECT", emptyList()),
         )) }
         onNodeWithTag("leaks-group:0").performClick()
@@ -37,10 +41,17 @@ class LeakInspectorUiTest {
         onNodeWithTag("leaks-details").assertIsDisplayed()
         onNodeWithText("GC root: STICKY_CLASS").assertIsDisplayed()
         onNodeWithText("Suspect reference").assertIsDisplayed()
+        onNodeWithText("demo.Cache → screen").assertIsDisplayed()
+        onNodeWithText("Declared in: demo.BaseCache").assertIsDisplayed()
+        onNodeWithText("Declared in: demo.Cache").assertDoesNotExist()
+        onNodeWithText("Static field").assertIsDisplayed()
+        onNodeWithText("demo.Listener → <local>").assertIsDisplayed()
         onNodeWithText("References not shown: 3").assertIsDisplayed()
         onNodeWithText("Retained object: demo.Screen").assertIsDisplayed()
         runOnIdle { width.value = 340.dp }
         onNodeWithTag("leaks-list").assertDoesNotExist()
+        onNodeWithText("Declared in: demo.BaseCache").assertIsDisplayed()
+        onNodeWithText("Static field").assertIsDisplayed()
         onNodeWithText("Retained object: demo.Screen").assertIsDisplayed()
         onNodeWithTag("leaks-back").performClick()
         onNodeWithTag("leaks-group:1").performClick()

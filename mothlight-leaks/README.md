@@ -48,7 +48,10 @@ display an existing Shark analysis, but there is no automatic JVM capture.
 
 Groups retain the analyzer's application/library classification. The panel
 shows one representative path per group and the analyzer's suspect-reference
-highlights. It retains only the latest submitted analysis (at most 40 groups
+highlights. When Shark reports a field declared on a different class, the
+panel identifies that class separately from the origin object. It also labels
+static fields, without assigning field metadata to local or array references.
+It retains only the latest submitted analysis (at most 40 groups
 and 48 references per path with omission counts). No heap path, object values,
 analyzer labels/reasons, heap dump, exception details, export, or upload.
 Class and field names may still identify your code. Empty means the submitted

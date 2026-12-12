@@ -28,7 +28,17 @@ fun LeakResults.acceptSharkAnalysis(analysis: HeapAnalysis) {
                                 ReferenceType.ARRAY_ENTRY -> "[${edge.referenceName}]"
                                 ReferenceType.INSTANCE_FIELD, ReferenceType.STATIC_FIELD -> edge.referenceName
                             }
-                            LeakReference(edge.originObject.className, name, trace.referencePathElementIsSuspect(index))
+                            val declaringClass = when (edge.referenceType) {
+                                ReferenceType.INSTANCE_FIELD, ReferenceType.STATIC_FIELD -> edge.owningClassName
+                                ReferenceType.LOCAL, ReferenceType.ARRAY_ENTRY -> ""
+                            }
+                            LeakReference(
+                                originClass = edge.originObject.className,
+                                reference = name,
+                                suspect = trace.referencePathElementIsSuspect(index),
+                                declaringClass = declaringClass,
+                                isStaticField = edge.referenceType == ReferenceType.STATIC_FIELD,
+                            )
                         },
                         omittedReferences = (path.size - pathLimit).coerceAtLeast(0),
                     ))

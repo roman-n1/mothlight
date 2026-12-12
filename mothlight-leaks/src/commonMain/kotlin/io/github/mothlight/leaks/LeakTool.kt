@@ -95,6 +95,12 @@ private fun FindingDetails(finding: LeakFinding, modifier: Modifier) {
         itemsIndexed(finding.references) { index, reference ->
             Column(Modifier.fillMaxWidth().testTag("leaks-edge:$index")) {
                 Text(stringResource(Res.string.leaks_edge, label(reference.originClass), label(reference.reference)))
+                if (reference.declaringClass.isNotEmpty() && reference.declaringClass != reference.originClass) {
+                    Text(stringResource(Res.string.leaks_declared_in, reference.declaringClass),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                if (reference.isStaticField) Text(stringResource(Res.string.leaks_static_field),
+                    style = MaterialTheme.typography.bodySmall)
                 if (reference.suspect) Text(stringResource(Res.string.leaks_suspect),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
