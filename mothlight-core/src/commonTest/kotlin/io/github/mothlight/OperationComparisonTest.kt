@@ -90,6 +90,24 @@ class OperationComparisonTest {
         assertTrue(result.differences.isEmpty())
     }
 
+    @Test fun recognizesDroppedStepsWhenOnlyTheComparedRunLostHistory() {
+        val timeline = OperationTimeline(stepCapacity = 1)
+        val baseline = timeline.begin("Refresh")
+        baseline.checkpoint(read, "Read", OperationStepOutcome.Succeeded)
+        baseline.succeed()
+        val compared = timeline.begin("Refresh")
+        compared.checkpoint(fetch, "Fetch", OperationStepOutcome.Succeeded)
+        compared.checkpoint(read, "Read", OperationStepOutcome.Failed)
+        compared.fail()
+
+        val a = timeline.operations.value.single { it.id == baseline.id }
+        val b = timeline.operations.value.single { it.id == compared.id }
+        val result = compareOperationCheckpoints(a, b)
+        assertTrue(result.hasDroppedSteps)
+        assertEquals(1, result.matchedCheckpointCount)
+        assertEquals(read, result.differences.single().key)
+    }
+
     @Test fun stableKeysAreBoundedAndNotSerializedInOperationReports() {
         for (invalid in listOf("", "a".repeat(81), "fetch result", "query?token=value", "ключ")) {
             assertFailsWith<IllegalArgumentException> { OperationStepKey.Checkpoint(invalid) }

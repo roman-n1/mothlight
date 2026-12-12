@@ -23,9 +23,10 @@ fun compareOperationCheckpoints(baseline: OperationSnapshot, compared: Operation
     val comparedKeys = compared.steps.groupBy { it.key }
     var matched = 0
     val differences = buildList {
-        for (step in baseline.steps) {
-            val key = step.key
-            if (key !is OperationStepKey.Checkpoint || baselineKeys[key].orEmpty().size != 1) continue
+        // groupBy preserves the first appearance of each key in the baseline.
+        for ((key, group) in baselineKeys) {
+            if (key !is OperationStepKey.Checkpoint || group.size != 1) continue
+            val step = group.single()
             val candidates = comparedKeys[key].orEmpty()
             if (candidates.size != 1) continue
             matched++
