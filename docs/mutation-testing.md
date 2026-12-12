@@ -53,6 +53,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | Leak snapshot/helpers and Shark adapter | 30/39 | 38/39, one proven equivalent |
 | Offline report comparison (`ReportComparison.kt`, all PIT-emitted classes) | 24/27 | 27/27 |
 | Report import (`ReportImport.kt`, all PIT-emitted classes) | 60/126 | 116/116 |
+| Operation report export (`OperationReport.kt`) | 4/4 | 4/4 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -61,5 +62,7 @@ checkpoints and an extra checkpoint on only the compared side; it also
 removed a redundant lookup in an already grouped collection. The import
 pass covers format and event dispatch, input limits, and step and checkpoint
 validation; duplicate step traversals were replaced with one validation pass.
-The required CI check also runs both complete report scopes, including when
-a PR changes only their tests. The import/comparison scopes use no exceptions.
+Operation report export now also asserts exact elapsed values, omitted-step
+arithmetic and the independent opt-in label limits. The required CI check
+runs these complete report scopes, including when a PR changes only their
+tests. None of these report scopes uses an exception.
