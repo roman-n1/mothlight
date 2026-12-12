@@ -54,6 +54,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | Offline report comparison (`ReportComparison.kt`, all PIT-emitted classes) | 24/27 | 27/27 |
 | Report import (`ReportImport.kt`, all PIT-emitted classes) | 60/126 | 116/116 |
 | Operation report export (`OperationReport.kt`) | 4/4 | 4/4 |
+| Incident report export (`IncidentReport.kt`) | 45/59 | 60/60 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -63,6 +64,8 @@ removed a redundant lookup in an already grouped collection. The import
 pass covers format and event dispatch, input limits, and step and checkpoint
 validation; duplicate step traversals were replaced with one validation pass.
 Operation report export now also asserts exact elapsed values, omitted-step
-arithmetic and the independent opt-in label limits. The required CI check
+arithmetic and the independent opt-in label limits. Incident export covers
+pending, failed and cleared sources, stale or ambiguous log identity,
+disabled capture and pruning links to evicted operations. The required CI check
 runs these complete report scopes, including when a PR changes only their
 tests. None of these report scopes uses an exception.
