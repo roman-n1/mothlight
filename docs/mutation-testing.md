@@ -19,6 +19,7 @@ python3 scripts/mutation_diff.py --base origin/main
 python3 scripts/mutation_diff.py --full-component reports
 python3 scripts/mutation_diff.py --full-component settings
 python3 scripts/mutation_diff.py --full-component sql-trace
+python3 scripts/mutation_diff.py --full-component live-operations
 ```
 
 Run on the commit to check, with a clean checkout and full Git history. The
@@ -59,6 +60,7 @@ coverage from the JVM gate. The full-component leak job remains separate: see
 | Incident report export (`IncidentReport.kt`) | 45/59 | 60/60 |
 | Local settings JVM snapshot and value policy (`LocalSettings.kt`) | 30/52 | 51/52, one proven equivalent |
 | SQL trace recorder (`SqlTraceRecorder.kt`) | 30/39 | 39/39 |
+| Live operation checkpoint comparison (`OperationComparison.kt`) | 13/15 | 15/15 |
 
 These are measured scopes, not whole-module or whole-library scores. The
 first pilot stays green only when all real mutants in its scope are killed.
@@ -85,3 +87,7 @@ report scopes; this does not measure the platform storage adapters or rendering.
 The SQL recorder scope checks event versus query retention, validation and
 bounded metadata, exact callback IDs, and both stale-before-admission and
 clear-during-admission cases. It does not measure a driver or statement adapter.
+
+The live comparison scope checks ordered, uniquely keyed checkpoints and
+incomplete history on either run. It measures the matcher, not Compose
+rendering or the separate comparison of imported reports.
