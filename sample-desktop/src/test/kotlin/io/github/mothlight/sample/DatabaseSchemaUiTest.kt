@@ -12,7 +12,10 @@ import io.github.mothlight.compose.*
 import io.github.mothlight.sqlite.SQLiteDatabaseSource
 import io.github.mothlight.sqlite.SqlReadExecutor
 import io.github.mothlight.sqlite.readResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.*
 import java.io.File
 import javax.imageio.ImageIO
@@ -174,11 +177,92 @@ class DatabaseSchemaUiTest {
             runOnIdle { assertEquals(2, fixture.schemaReads) }
         }
 
+    @Test fun independentlyCancelledSchemaDoesNotHideTheFirstPage() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource()
+            val gate = CompletableDeferred<Unit>()
+            fixture.schemaGate = gate
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            runOnIdle {
+                assertEquals(1, fixture.schemaReads)
+                gate.cancel()
+            }
+            onNodeWithText("Draft").assertIsDisplayed()
+            onNodeWithText("Current page · row matching unavailable").assertIsDisplayed()
+        }
+
+    @Test fun independentlyCancelledSchemaRefreshKeepsFollowingRowsAndAllowsRecovery() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource()
+            val gate = CompletableDeferred<Unit>()
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            onNodeWithText("Draft").assertIsDisplayed()
+            onNodeWithText("Current page · rows matched by primary key").assertIsDisplayed()
+
+            runOnIdle {
+                fixture.update(key = "id", title = "Current")
+                fixture.schemaGate = gate
+            }
+            onNodeWithTag("database-refresh-page").performClick()
+            runOnIdle {
+                assertEquals(2, fixture.schemaReads)
+                gate.cancel()
+            }
+            onNodeWithText("Current").assertIsDisplayed()
+            onNodeWithText("Current page · row matching unavailable").assertIsDisplayed()
+            runOnIdle { fixture.update(key = "id", title = "Newer", invalidate = true) }
+            onNodeWithText("Newer").assertIsDisplayed()
+            runOnIdle { assertEquals(2, fixture.schemaReads) }
+
+            runOnIdle { fixture.update(key = "id", title = "Recovered") }
+            onNodeWithTag("database-refresh-page").performClick()
+            onNodeWithText("Recovered").assertIsDisplayed()
+            onNodeWithText("Current page · rows matched by primary key").assertIsDisplayed()
+            onNodeWithTag("database-changes").assertTextContains("Changes (0)")
+            runOnIdle { assertEquals(3, fixture.schemaReads) }
+        }
+
+    @Test fun leavingDataCancelsItsPendingSchemaRead() =
+        runDesktopComposeUiTest(width = 900, height = 850) {
+            val fixture = ReloadableKeySource()
+            val gate = CompletableDeferred<Unit>()
+            fixture.schemaGate = gate
+            val tools = MothlightTools(listOf(databaseTool(fixture)))
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), tools) } }
+            onNodeWithTag("database-picker").performClick()
+            onNodeWithText("items").performClick()
+            runOnIdle { assertEquals(1, fixture.schemaReads) }
+
+            onNodeWithTag("database-schema").performClick().assertIsSelected()
+            runOnIdle {
+                assertEquals(1, fixture.cancelledSchemaCallers)
+                assertTrue(gate.isActive)
+                fixture.update(key = "id", title = "After leaving")
+                gate.complete(Unit)
+            }
+            onNodeWithText("Draft").assertDoesNotExist()
+            onNodeWithTag("database-data").performClick()
+            onNodeWithText("After leaving").assertIsDisplayed()
+            onNodeWithText("Draft").assertDoesNotExist()
+        }
+
     private class ReloadableKeySource(private val failOnFirstRead: Boolean = false) : DatabaseSource {
         private val revisions = MutableStateFlow(0)
         private var pageColumns = listOf("id", "slug", "title")
         private var primaryKey = "id"
         private var cells = listOf("7", "old", "Draft")
+        var schemaGate: CompletableDeferred<Unit>? = null
+        var cancelledSchemaCallers = 0
+            private set
         var schemaReads = 0
             private set
 
@@ -197,6 +281,14 @@ class DatabaseSchemaUiTest {
             DatabasePage(table, pageColumns, listOf(cells.map { DatabaseCell.Text(it) }), 1, offset, limit)
         override suspend fun schema(table: String): DatabaseSchema {
             schemaReads++
+            schemaGate?.let { gate ->
+                schemaGate = null
+                try {
+                    gate.await()
+                } finally {
+                    if (!currentCoroutineContext().isActive) cancelledSchemaCallers++
+                }
+            }
             check(!failOnFirstRead || schemaReads != 1) { "Synthetic metadata failure" }
             return DatabaseSchema.Available(pageColumns.map { DatabaseColumn(it, "TEXT", true, if (it == primaryKey) 1 else 0) })
         }

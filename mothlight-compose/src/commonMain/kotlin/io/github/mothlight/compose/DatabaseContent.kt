@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import io.github.mothlight.*
 import io.github.mothlight.compose.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.catch
@@ -153,11 +152,10 @@ private fun DatabasePageContent(
                     val keyChanged = if (firstPage || !sameLayout) {
                         val refreshed = try {
                             source.schema(table)
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
                         } catch (_: Exception) {
                             DatabaseSchema.Unsupported
                         }
+                        // A source can cancel its own read without cancelling this observer.
                         currentCoroutineContext().ensureActive()
                         val changed = sameLayout &&
                             databaseKeyColumns(page.columns, schema) != databaseKeyColumns(page.columns, refreshed)
