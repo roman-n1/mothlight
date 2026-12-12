@@ -61,3 +61,11 @@ subprojects {
         }
     }
 }
+
+// Mutation tools are resolved only for the project selected by the diff gate.
+gradle.projectsEvaluated {
+    val selected = providers.gradleProperty("mothlightMutationModule")
+    if (selected.isPresent) {
+        project(":" + selected.get()).apply(from = rootProject.file("gradle/mutation-diff.gradle"))
+    }
+}

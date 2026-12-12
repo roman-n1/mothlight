@@ -61,6 +61,28 @@ class ReportComparisonTest {
         assertEquals(ReportImport.Rejected(ReportImportError.Invalid), importMothlightReport(repeated.encodeToByteArray()))
     }
 
+    @Test fun anExplicitWorkflowWithoutCheckpointsStillHasMissingKeys() {
+        val keyed = report(workflow, fetch to OperationStepOutcome.Succeeded)
+        val unkeyed = report(workflow)
+        val missing = ImportedReportComparison.Unavailable(ReportComparisonError.MissingKeys)
+
+        assertEquals(workflow, unkeyed.workflow)
+        assertTrue(unkeyed.checkpoints.isEmpty())
+        assertEquals(missing, compareImportedReports(keyed, unkeyed))
+        assertEquals(missing, compareImportedReports(unkeyed, keyed))
+    }
+
+    @Test fun aCheckpointPresentOnlyInTheComparedReportMakesTheComparisonPartial() {
+        val baseline = report(workflow, fetch to OperationStepOutcome.Succeeded)
+        val compared = report(workflow, fetch to OperationStepOutcome.Succeeded,
+            cache to OperationStepOutcome.Succeeded)
+
+        assertEquals(ImportedReportComparison.Ready(matched = 1, differences = emptyList(), partial = true),
+            compareImportedReports(baseline, compared))
+        assertEquals(ImportedReportComparison.Ready(matched = 1, differences = emptyList(), partial = true),
+            compareImportedReports(compared, baseline))
+    }
+
     private fun report(workflow: ReportWorkflow.Key, vararg steps: Pair<OperationStepKey.Checkpoint, OperationStepOutcome>): ImportedReport {
         val timeline = OperationTimeline()
         val handle = timeline.begin("private label")

@@ -1,0 +1,37 @@
+// Applied only for the projects selected by scripts/mutation_diff.py.
+def testTaskName = providers.gradleProperty('mothlightMutationTest').get()
+def kotlinMain = tasks.named(testTaskName == 'jvmTest' ? 'compileKotlinJvm' : 'compileKotlin')
+def hostTests = tasks.named(testTaskName, Test)
+def jvmLauncher = extensions.getByType(org.gradle.jvm.toolchain.JavaToolchainService).launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(21))
+}
+def tools = configurations.create('mutationDiffTools') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+dependencies {
+    add(tools.name, 'org.pitest:pitest-command-line:1.30.2')
+    add(tools.name, 'io.github.dan323:pitest-kotlin-plugin:0.4.0')
+}
+tasks.register('pitestDiff', JavaExec) {
+    group = 'verification'
+    description = 'Runs PIT against this project’s JVM bytecode for the pull request.'
+    dependsOn(hostTests)
+    classpath(tools, hostTests.map { it.classpath })
+    javaLauncher.set(jvmLauncher)
+    mainClass.set('org.pitest.mutationtest.commandline.MutationCoverageReport')
+    args(
+        '--reportDir', layout.buildDirectory.dir('reports/pitest-diff').get().asFile.absolutePath,
+        '--targetClasses', providers.gradleProperty('mothlightMutationClasses').get(),
+        '--sourceDirs', ['commonMain', 'jvmMain', 'sharkMain', 'jvmAndroidMain', 'main'].collect { file("src/${it}/kotlin").absolutePath }.join(','),
+        '--targetTests', '*',
+        '--mutators', 'DEFAULTS',
+        '--outputFormats', 'HTML,XML',
+        '--timestampedReports', 'false',
+        '--exportLineCoverage', 'true',
+        '--threads', '2'
+    )
+    argumentProviders.add({
+        ['--mutableCodePaths', kotlinMain.get().destinationDirectory.get().asFile.absolutePath]
+    } as org.gradle.process.CommandLineArgumentProvider)
+}
