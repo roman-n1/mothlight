@@ -46,3 +46,35 @@ kotlin {
 }
 
 compose.resources { packageOfResClass = "io.github.mothlight.leaks.resources" }
+
+val mutationTools = configurations.create("mutationTools") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+dependencies {
+    add(mutationTools.name, "org.pitest:pitest-command-line:1.30.2")
+    add(mutationTools.name, "io.github.dan323:pitest-kotlin-plugin:0.4.0")
+}
+
+val mutationJvmTest = tasks.named<Test>("jvmTest")
+val mutationReport = layout.buildDirectory.dir("reports/pitest")
+
+tasks.register<JavaExec>("pitest") {
+    group = "verification"
+    description = "Mutates the leak snapshot and Shark projection on JVM."
+    dependsOn(mutationJvmTest)
+    classpath(mutationTools, mutationJvmTest.map { it.classpath })
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    args(
+        "--reportDir", mutationReport.get().asFile.absolutePath,
+        "--targetClasses", "io.github.mothlight.leaks.LeakResults,io.github.mothlight.leaks.LeakResultsKt,io.github.mothlight.leaks.SharkLeakResultsKt",
+        "--targetTests", "io.github.mothlight.leaks.*",
+        "--mutators", "DEFAULTS",
+        "--sourceDirs", listOf("src/commonMain/kotlin", "src/sharkMain/kotlin").joinToString(",") { file(it).absolutePath },
+        "--outputFormats", "HTML,XML",
+        "--timestampedReports", "false",
+        "--threads", "2",
+    )
+}
