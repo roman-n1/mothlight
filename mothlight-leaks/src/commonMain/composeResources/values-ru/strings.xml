@@ -1,0 +1,21 @@
+<resources>
+    <string name="leaks_title">Утечки памяти</string>
+    <string name="leaks_waiting">Завершённых анализов пока нет. Подключите анализатор памяти к панели.</string>
+    <string name="leaks_failed">Последний анализ памяти завершился ошибкой.</string>
+    <string name="leaks_empty">Последний анализ не обнаружил групп утечек.</string>
+    <string name="leaks_select">Выберите группу, чтобы увидеть цепочку удержания.</string>
+    <string name="leaks_back">К списку групп</string>
+    <string name="leaks_groups">Показано групп утечек: %1$s</string>
+    <string name="leaks_omitted_groups">Не показано групп: %1$s</string>
+    <string name="leaks_application">Приложение · цепочек: %1$s</string>
+    <string name="leaks_library">Библиотека · цепочек: %1$s</string>
+    <string name="leaks_selected">Выбрано</string>
+    <string name="leaks_path">Цепочка удержания</string>
+    <string name="leaks_representative">Одна из цепочек в этой группе.</string>
+    <string name="leaks_root">Корень GC: %1$s</string>
+    <string name="leaks_edge">%1$s → %2$s</string>
+    <string name="leaks_suspect">Подозрительная ссылка</string>
+    <string name="leaks_omitted_references">Не показано ссылок: %1$s</string>
+    <string name="leaks_retained">Удерживаемый объект: %1$s</string>
+    <string name="leaks_unknown">Идентификатор недоступен</string>
+</resources>

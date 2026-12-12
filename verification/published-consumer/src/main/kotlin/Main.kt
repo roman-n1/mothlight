@@ -1,3 +1,8 @@
+import io.github.mothlight.leaks.LeakResults
+import io.github.mothlight.leaks.LeakSnapshot
+import io.github.mothlight.leaks.acceptSharkAnalysis
+import java.io.File
+import shark.HeapAnalysisSuccess
 import io.github.mothlight.Mothlight
 import io.github.mothlight.RoomSubscriptionKind
 import io.github.mothlight.RoomSubscriptionStatus
@@ -7,6 +12,11 @@ import io.reactivex.Observable
 import io.reactivex.rxjava3.core.Flowable
 
 fun main() {
+    val leaks = LeakResults()
+    leaks.acceptSharkAnalysis(HeapAnalysisSuccess(File("no-dump-needed.hprof"), createdAtTimeMillis = 0,
+        analysisDurationMillis = 0, metadata = emptyMap(), applicationLeaks = emptyList(),
+        libraryLeaks = emptyList(), unreachableObjects = emptyList()))
+    check(leaks.snapshot.value == LeakSnapshot.Analyzed(emptyList(), 0))
     val mothlight = Mothlight()
     mothlight.setEnabled(true)
     mothlight.startup.mark("consumer-ready", 1)

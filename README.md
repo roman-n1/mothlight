@@ -344,6 +344,7 @@ Each library module links to a quick start with a minimal setup and its platform
 | [mothlight-room3](mothlight-room3/README.md) | Room 3 live database adapter (Android/JVM/iOS) | No |
 | [mothlight-rxjava2](mothlight-rxjava2/README.md) / [mothlight-rxjava3](mothlight-rxjava3/README.md) | Optional Room Observable and Flowable adapters (Android/JVM) | No |
 | [mothlight-android](mothlight-android/README.md) | View factory for Activities and Fragments | No Compose source/compiler required |
+| [mothlight-leaks](mothlight-leaks/README.md) | Adaptive viewer for retention paths from LeakCanary/Shark or host data | Yes |
 | [mothlight-crash](mothlight-crash/README.md) | Optional crash-report UI and Desktop sample supervisor; no UI after the same process dies | Yes |
 | `sample-desktop` | Reading app with live DEV HTTPS, persistent Room subscriptions/bookmarks and a resizable debug dock | Demo |
 | `sample-android` | Native Android Views + Retrofit demo, synthetic responses | No |

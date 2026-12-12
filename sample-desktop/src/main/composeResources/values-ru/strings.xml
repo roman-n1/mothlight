@@ -42,4 +42,7 @@
     <string name="report_open_file">Открыть отчёт Mothlight</string>
     <string name="report_save_file">Сохранить отчёт об операции Mothlight</string>
     <string name="report_save_failed">Не удалось сохранить отчёт. Выберите новое имя файла и попробуйте ещё раз.</string>
+    <string name="leaks_lab_title">Лаборатория утечек · тестовые данные</string>
+    <string name="leaks_lab_load">Загрузить тестовый анализ</string>
+    <string name="leaks_lab_empty">Показать анализ без утечек</string>
 </resources>
