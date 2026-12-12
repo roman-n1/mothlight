@@ -14,6 +14,8 @@
     <string name="leaks_representative">One representative path from this group.</string>
     <string name="leaks_root">GC root: %1$s</string>
     <string name="leaks_edge">%1$s → %2$s</string>
+    <string name="leaks_declared_in">Declared in: %1$s</string>
+    <string name="leaks_static_field">Static field</string>
     <string name="leaks_suspect">Suspect reference</string>
     <string name="leaks_omitted_references">References not shown: %1$s</string>
     <string name="leaks_retained">Retained object: %1$s</string>

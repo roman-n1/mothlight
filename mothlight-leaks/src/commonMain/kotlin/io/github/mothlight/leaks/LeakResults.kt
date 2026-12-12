@@ -5,10 +5,13 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class LeakKind { Application, Library }
 
+/** Field metadata is optional. Leave it empty for non-field edges or unknown ownership. */
 data class LeakReference(
     val originClass: String,
     val reference: String,
     val suspect: Boolean,
+    val declaringClass: String = "",
+    val isStaticField: Boolean = false,
 )
 
 /** One representative path in an analyzer-reported group. No heap contents or live objects. */
@@ -39,7 +42,11 @@ class LeakResults {
                 instances = finding.instances.coerceAtLeast(1),
                 root = finding.root.identifier(),
                 references = finding.references.take(pathLimit).map {
-                    LeakReference(it.originClass.identifier(), it.reference.identifier(), it.suspect)
+                    it.copy(
+                        originClass = it.originClass.identifier(),
+                        reference = it.reference.identifier(),
+                        declaringClass = it.declaringClass.identifier(),
+                    )
                 },
                 omittedReferences = omitted(finding.omittedReferences, finding.references.size, pathLimit),
             )
