@@ -46,7 +46,7 @@ fun importMothlightReport(bytes: ByteArray): ReportImport {
     if (bytes.size > MothlightReportImportLimit) return ReportImport.Rejected(ReportImportError.TooLarge)
     return try {
         val raw = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
-        if (!boundedStructure(raw)) return ReportImport.Rejected(ReportImportError.Invalid)
+        if (!hasBoundedReportStructure(raw)) return ReportImport.Rejected(ReportImportError.Invalid)
         val root = Json.parseToJsonElement(raw).jsonObject
         when (root.string("format")) {
             "mothlight.operation/1" -> ReportImport.Opened(root.operation(false, 0, emptyList()))
@@ -54,8 +54,7 @@ fun importMothlightReport(bytes: ByteArray): ReportImport {
             "mothlight.incident/1" -> {
                 val embedded = root.field("operation").jsonObject
                 require(embedded.string("format") == "mothlight.operation/1")
-                val events = root.field("events").jsonArray
-                require(events.size <= 48)
+                val events = root.boundedArray("events", 48)
                 ReportImport.Opened(embedded.operation(true, root.nonnegative("omittedLinks"), events.map { it.jsonObject.event() }))
             }
             else -> ReportImport.Rejected(ReportImportError.UnsupportedFormat)
@@ -75,8 +74,7 @@ private fun JsonObject.comparableOperation(): ImportedReport {
     val operation = embedded.operation(false, 0, emptyList())
     val workflow = ReportWorkflow.Key(string("workflow"))
     val bySequence = operation.steps.associateBy { it.sequence }
-    val keys = field("checkpoints").jsonArray
-    require(keys.size <= 128)
+    val keys = boundedArray("checkpoints", 128)
     val attached = keys.map {
         val checkpoint = it.jsonObject
         val step = bySequence[checkpoint.nonnegative("sequence")] ?: invalid()
@@ -87,16 +85,18 @@ private fun JsonObject.comparableOperation(): ImportedReport {
 }
 
 private fun JsonObject.operation(incident: Boolean, omittedLinks: Long, events: List<ImportedReportEvent>): ImportedReport {
-    val stepsArray = field("steps").jsonArray
-    require(stepsArray.size <= 128)
-    val steps = stepsArray.map {
-        val step = it.jsonObject
-        ImportedReportStep(step.nonnegative("sequence").also { require(it > 0) },
-            parseEnum<OperationStepOutcome>(step.string("outcome")), step.nonnegative("elapsedMillis"), step.label())
-    }
     val elapsed = nonnegative("elapsedMillis")
-    require(steps.all { it.elapsedMillis <= elapsed })
-    require(steps.zipWithNext().all { (a, b) -> a.sequence < b.sequence && a.elapsedMillis <= b.elapsedMillis })
+    var previousSequence = 0L
+    var previousElapsed = 0L
+    val steps = boundedArray("steps", 128).map {
+        val step = it.jsonObject
+        val sequence = step.nonnegative("sequence")
+        val stepElapsed = step.nonnegative("elapsedMillis")
+        require(sequence > previousSequence && stepElapsed in previousElapsed..elapsed)
+        previousSequence = sequence
+        previousElapsed = stepElapsed
+        ImportedReportStep(sequence, parseEnum<OperationStepOutcome>(step.string("outcome")), stepElapsed, step.label())
+    }
     return ImportedReport(nonnegative("operationId").also { require(it > 0) },
         parseEnum<OperationStatus>(string("status")), elapsed, label(), nonnegative("omittedSteps"),
         steps, incident, omittedLinks, events)
@@ -123,6 +123,8 @@ private fun JsonObject.event(): ImportedReportEvent = when (string("kind")) {
 }
 
 private fun JsonObject.field(name: String): JsonElement = this[name] ?: invalid()
+private fun JsonObject.boundedArray(name: String, limit: Int): JsonArray =
+    field(name).jsonArray.also { require(it.size <= limit) }
 private fun JsonObject.string(name: String): String = field(name).jsonPrimitive.also { require(it.isString) }.content
 private fun JsonObject.nonnegative(name: String): Long = field(name).jsonPrimitive.also { require(!it.isString) }
     .content.toLongOrNull()?.takeIf { it >= 0 } ?: invalid()
@@ -135,7 +137,7 @@ private inline fun <reified E : Enum<E>> parseEnum(value: String): E =
 private fun invalid(): Nothing = throw IllegalArgumentException("Invalid Mothlight report")
 
 // Guard parser depth even for irrelevant foreign fields. Escaped quotes do not end strings.
-private fun boundedStructure(raw: String): Boolean {
+internal fun hasBoundedReportStructure(raw: String): Boolean {
     var depth = 0
     var quoted = false
     var escaped = false
