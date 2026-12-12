@@ -7,6 +7,9 @@ import kotlinx.coroutines.test.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
+import kotlin.time.Duration
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 class RoomSubscriptionsTest {
     @Test fun wrappingDoesNotCollectAndEachCollectorHasItsOwnRow() = runTest {
@@ -165,5 +168,103 @@ class RoomSubscriptionsTest {
         assertTrue(recorder.snapshot.value.recording)
         recorder.begin("new collection", RoomSubscriptionKind.Flow)
         assertEquals("new collection", recorder.snapshot.value.records.single().label)
+    }
+
+    @Test fun validatesCapacityAndKeepsExactIdsLabelsAndStreamKinds() {
+        assertFailsWith<IllegalArgumentException> { RoomSubscriptions(0) }
+        assertFailsWith<IllegalArgumentException> { RoomSubscriptions(-1) }
+        val room = RoomSubscriptions(2).apply { setEnabled(true) }
+        val fullLabel = "a".repeat(120)
+        room.begin("   ", RoomSubscriptionKind.RxObservable)
+        room.begin(" " + fullLabel + "tail ", RoomSubscriptionKind.RxFlowable)
+        assertEquals(listOf(
+            RoomSubscriptionRecord(1, "Room", RoomSubscriptionKind.RxObservable, RoomSubscriptionStatus.Active, 0),
+            RoomSubscriptionRecord(2, fullLabel, RoomSubscriptionKind.RxFlowable, RoomSubscriptionStatus.Active, 0),
+        ), room.snapshot.value.records)
+        room.clear()
+        room.begin(" next ", RoomSubscriptionKind.Flow)
+        assertEquals(RoomSubscriptionRecord(3, "next", RoomSubscriptionKind.Flow, RoomSubscriptionStatus.Active, 0),
+            room.snapshot.value.records.single())
+    }
+
+    @Test fun disabledFlowStillPassesEveryValueAndItsUpstreamError() = runTest {
+        val room = RoomSubscriptions(1)
+        val seen = mutableListOf<Int>()
+        val failure = IllegalStateException("fixture")
+        val caught = assertFailsWith<IllegalStateException> {
+            room.observe("disabled", flow<Int> { emit(7); emit(8); throw failure }).collect { seen.add(it) }
+        }
+        assertSame(failure, caught)
+        assertEquals(listOf(7, 8), seen)
+        assertEquals(RoomSubscriptionSnapshot(false, emptyList()), room.snapshot.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun projectionsReplayAndDeliverTheirOwnChanges() = runTest {
+        val room = RoomSubscriptions(2, TestTimeSource()).apply { setEnabled(true) }
+        val state = mutableListOf<RoomSubscriptionSnapshot>()
+        val diagnostics = mutableListOf<RoomSubscriptionDiagnostics>()
+        val a = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { room.snapshot.collect { state.add(it) } }
+        val b = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { room.diagnostics.collect { diagnostics.add(it) } }
+        try {
+            val active = room.begin("one", RoomSubscriptionKind.RxObservable)
+            repeat(2) { active.emission() }
+            active.complete()
+            val final = room.snapshot.value
+            assertEquals(listOf(final), room.snapshot.replayCache)
+            assertEquals(listOf(room.diagnostics.value), room.diagnostics.replayCache)
+            assertEquals(listOf(0, 1, 1, 1, 1), state.map { it.records.size })
+            assertEquals(listOf(0L, 0L, 1L, 2L, 2L), state.map { it.records.sumOf { row -> row.emissions } })
+            assertEquals(RoomSubscriptionStatus.Completed, final.records.single().status)
+            assertEquals(state, diagnostics.map { it.snapshot })
+        } finally {
+            a.cancelAndJoin()
+            b.cancelAndJoin()
+        }
+    }
+
+    @Test fun anAdmissionDiscardedByClearUsesTheSameNoOpAsDisabledCapture() {
+        lateinit var room: RoomSubscriptions
+        room = RoomSubscriptions(1, TestTimeSource()) { room.clear() }
+        val disabled = room.begin("disabled", RoomSubscriptionKind.RxFlowable)
+        room.setEnabled(true)
+        val discarded = room.begin("discarded", RoomSubscriptionKind.Flow)
+        assertSame(disabled, discarded)
+        assertTrue(room.snapshot.value.records.isEmpty())
+    }
+
+    @Test fun countSaturatesInsteadOfWrappingAtTheLongLimit() {
+        assertEquals(1L, incrementRoomEmissionCount(0))
+        assertEquals(Long.MAX_VALUE, incrementRoomEmissionCount(Long.MAX_VALUE - 1))
+        assertEquals(Long.MAX_VALUE, incrementRoomEmissionCount(Long.MAX_VALUE))
+    }
+
+    @Test fun terminalEventsAndAlreadyLatchedBurstsDoNotReadTheClock() {
+        var reads = 0
+        val time = object : TimeSource {
+            override fun markNow(): TimeMark = object : TimeMark {
+                override fun elapsedNow(): Duration {
+                    reads++
+                    return Duration.ZERO
+                }
+            }
+        }
+        val room = RoomSubscriptions(2, time).apply { setEnabled(true) }
+        val finishing = room.begin("finish", RoomSubscriptionKind.Flow)
+        finishing.emission()
+        assertEquals(1, reads)
+        finishing.complete()
+        assertEquals(1, reads)
+
+        val burst = room.begin("burst", RoomSubscriptionKind.RxObservable)
+        repeat(5) { burst.emission() }
+        assertEquals(6, reads)
+        val latched = room.diagnostics.value.burstIds
+        assertEquals(setOf(room.snapshot.value.records.last().id), latched)
+        burst.emission()
+        burst.cancel()
+        assertEquals(6, reads)
+        assertEquals(latched, room.diagnostics.value.burstIds)
+        assertEquals(6L, room.snapshot.value.records.last().emissions)
     }
 }

@@ -2,6 +2,7 @@ package io.github.mothlight
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -32,13 +33,15 @@ class RoomCaptureWindowTest {
     ) = runBlocking {
         val admitted = CountDownLatch(1)
         val publish = CountDownLatch(1)
-        val room = RoomSubscriptions(1, TimeSource.Monotonic) { id ->
-            if (id == 1L) {
+        val firstAdmission = AtomicBoolean(true)
+        val room = RoomSubscriptions(1, TimeSource.Monotonic) {
+            if (firstAdmission.getAndSet(false)) {
                 admitted.countDown()
                 check(publish.await(5, TimeUnit.SECONDS)) { "Test did not release the admitted observation" }
             }
         }
         room.setEnabled(true)
+        assertTrue(room.snapshot.value.recording)
         val old = async(Dispatchers.Default) { room.observe("old", flowOf(1, 2)).toList() }
         try {
             assertTrue(admitted.await(5, TimeUnit.SECONDS))

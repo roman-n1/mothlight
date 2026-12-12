@@ -1,15 +1,13 @@
 package io.github.mothlight
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -70,8 +68,8 @@ class RoomSubscriptions internal constructor(
     private val sequence = MutableStateFlow(0L)
     private val state = MutableStateFlow(SubscriptionState(RoomSubscriptionSnapshot(recording = false, records = emptyList())))
     private val origin = timeSource.markNow()
-    val snapshot: StateFlow<RoomSubscriptionSnapshot> = SubscriptionStateView(state) { it.snapshot }
-    val diagnostics: StateFlow<RoomSubscriptionDiagnostics> = SubscriptionStateView(state) { current ->
+    val snapshot: StateFlow<RoomSubscriptionSnapshot> = state.projectState { it.snapshot }
+    val diagnostics: StateFlow<RoomSubscriptionDiagnostics> = state.projectState { current ->
         val sharedLabels = current.snapshot.records.asSequence()
             .filter { it.status == RoomSubscriptionStatus.Active }
             .groupingBy { it.label }
@@ -86,16 +84,11 @@ class RoomSubscriptions internal constructor(
      */
     fun <T : Any> observe(label: String, upstream: Flow<T>): Flow<T> = flow {
         val observation = begin(label, RoomSubscriptionKind.Flow)
-        if (observation === unrecordedSubscription) {
-            upstream.collect { emit(it) }
-            return@flow
-        }
         try {
-            upstream.onEach { observation.emission() }.catch { cause ->
-                // A Flow catch operator never catches a downstream collector error.
+            emitAll(upstream.onEach { observation.emission() }.catch { cause ->
                 if (cause !is CancellationException) observation.upstreamFailed()
                 throw cause
-            }.collect { emit(it) }
+            })
             observation.complete()
         } catch (cause: CancellationException) {
             observation.cancel()
@@ -119,24 +112,23 @@ class RoomSubscriptions internal constructor(
         val id = sequence.updateAndGet { it + 1 }
         val record = RoomSubscriptionRecord(id, label.trim().take(120).ifEmpty { "Room" }, kind, RoomSubscriptionStatus.Active, 0)
         beforePublish(id)
-        while (true) {
-            val current = state.value
-            if (current.captureWindow !== window || !current.snapshot.recording) return unrecordedSubscription
+        val previous = state.getAndUpdate { current ->
+            if (current.captureWindow !== window) return@getAndUpdate current
             val records = current.snapshot.records
             val nextSnapshot = current.snapshot.copy(records = (records + record).takeLast(capacity))
-            val next = if (records.size < capacity) current.copy(snapshot = nextSnapshot) else {
+            if (records.size < capacity) current.copy(snapshot = nextSnapshot) else {
                 val evicted = records.first().id
                 current.copy(snapshot = nextSnapshot, windows = current.windows - evicted, burstIds = current.burstIds - evicted)
             }
-            if (state.compareAndSet(current, next)) return RoomSubscriptionObservation { change(id, it) }
         }
+        if (previous.captureWindow !== window) return unrecordedSubscription
+        return RoomSubscriptionObservation { change(id, it) }
     }
 
     internal fun setEnabled(enabled: Boolean) {
         state.update { current ->
             val snapshot = current.snapshot
-            if (snapshot.recording == enabled) current
-            else if (enabled) current.copy(snapshot = snapshot.copy(recording = true))
+            if (enabled) current.copy(snapshot = snapshot.copy(recording = true))
             else current.copy(
                 snapshot = snapshot.copy(recording = false, records = snapshot.records.map { record ->
                     if (record.status == RoomSubscriptionStatus.Active) record.copy(status = RoomSubscriptionStatus.RecordingPaused) else record
@@ -157,7 +149,7 @@ class RoomSubscriptions internal constructor(
             else {
                 val record = records[index]
                 val changed = if (next == RoomSubscriptionStatus.Active) {
-                    record.copy(emissions = if (record.emissions == Long.MAX_VALUE) Long.MAX_VALUE else record.emissions + 1)
+                    record.copy(emissions = incrementRoomEmissionCount(record.emissions))
                 } else record.copy(status = next)
                 val updated = current.copy(snapshot = current.snapshot.copy(records = records.toMutableList().apply { this[index] = changed }))
                 when {
@@ -185,20 +177,8 @@ private data class SubscriptionState(
 // Identity keeps even an empty clear or a pause/resume distinct in the CAS loop.
 private class RoomCaptureWindow
 
+internal fun incrementRoomEmissionCount(count: Long): Long =
+    if (count == Long.MAX_VALUE) Long.MAX_VALUE else count + 1
+
 private const val BURST_SIZE = 5
 private val BURST_WINDOW = 1.seconds
-
-// Two read-only projections of the same atomic state; no extra collector or background scope.
-@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-private class SubscriptionStateView<T : Any>(
-    private val source: StateFlow<SubscriptionState>,
-    private val project: (SubscriptionState) -> T,
-) : StateFlow<T> {
-    override val value: T get() = project(source.value)
-    override val replayCache: List<T> get() = listOf(value)
-
-    override suspend fun collect(collector: FlowCollector<T>): Nothing {
-        source.map(project).distinctUntilChanged().collect(collector)
-        error("Room subscription state flow cannot complete")
-    }
-}
