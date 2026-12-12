@@ -39,6 +39,90 @@ class ReportComparisonUiTest {
             runOnIdle { assertEquals(before, live.operations.value) }
         }
 
+    @Test fun readsSecondIncidentWithoutReplacingBaselineOrPickingItAgain() =
+        runDesktopComposeUiTest(width = 320, height = 780) {
+            val incident = """
+                {"format":"mothlight.incident/1","operation":{"format":"mothlight.operation/1","operationId":2,
+                "status":"failed","elapsedMillis":71,"omittedSteps":0,"steps":[
+                  {"sequence":1,"outcome":"succeeded","elapsedMillis":60},
+                  {"sequence":2,"outcome":"failed","elapsedMillis":71}]},
+                "omittedLinks":0,"events":[{"kind":"http","outcome":"response","statusCode":503,"durationMillis":12}]}
+            """.trimIndent()
+            val files = ArrayDeque(listOf(orderedFile("fetch", "decode"), incident))
+            val tool = reportViewerTool({ ReportFileSelection.Bytes(files.removeFirst().encodeToByteArray()) })
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("report-viewer-open").performClick()
+            onNodeWithTag("report-viewer-next").performClick()
+            onNodeWithTag("report-viewer-checkpoint").assertTextEquals("Recorded checkpoint: decode")
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-compare-unavailable").assertIsDisplayed()
+
+            onNodeWithTag("report-inspect-second").performClick()
+            onNodeWithText("Second report", substring = false).assertIsDisplayed()
+            onNodeWithText("HTTP 503 · 12 ms").assertIsDisplayed()
+            onNodeWithTag("report-viewer-next").performClick()
+            onNodeWithTag("report-viewer-step").assertTextEquals("Step 2 · Failed · +71 ms")
+            onNodeWithTag("report-inspect-back").performClick()
+            onNodeWithTag("report-compare-unavailable").assertIsDisplayed()
+            onNodeWithTag("report-inspect-first").performClick()
+            onNodeWithTag("report-viewer-checkpoint").assertTextEquals("Recorded checkpoint: decode")
+            onNodeWithText("HTTP 503 · 12 ms").assertDoesNotExist()
+            onNodeWithTag("report-viewer-previous").performClick()
+            onNodeWithTag("report-inspect-back").performClick()
+            onNodeWithTag("report-inspect-second").performClick()
+            onNodeWithTag("report-viewer-step").assertTextEquals("Step 2 · Failed · +71 ms")
+            runOnIdle { assertTrue(files.isEmpty()) }
+        }
+
+    @Test fun preservesEachSelectionOnCancelledReplacementAndResetsOnlyTheNewSecondReport() =
+        runDesktopComposeUiTest(width = 360, height = 780) {
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var calls = 0
+            val tool = reportViewerTool({
+                when (++calls) {
+                    1 -> ReportFileSelection.Bytes(orderedFile("fetch", "decode").encodeToByteArray())
+                    2 -> ReportFileSelection.Bytes(orderedFile("fetch", "decode", failedKey = "decode").encodeToByteArray())
+                    3 -> {
+                        entered.complete(Unit)
+                        release.await()
+                        ReportFileSelection.Cancelled
+                    }
+                    4 -> ReportFileSelection.Bytes(orderedFile("decode").encodeToByteArray())
+                    else -> error("Unexpected file open")
+                }
+            })
+            val mothlight = Mothlight()
+            setContent { DemoTheme(false) { MothlightPanel(mothlight, Modifier.fillMaxSize(), MothlightTools(listOf(tool))) } }
+            onNodeWithTag("report-viewer-open").performClick()
+            onNodeWithTag("report-viewer-next").performClick()
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-inspect-second").performClick()
+            onNodeWithTag("report-viewer-next").performClick()
+            onNodeWithTag("report-viewer-step").assertTextContains("Step 2 · Failed", substring = true)
+
+            onNodeWithTag("report-compare-open").performClick()
+            waitUntil { entered.isCompleted }
+            onNodeWithTag("report-inspect-back").assertIsNotEnabled()
+            runOnIdle { release.complete(Unit) }
+            onNodeWithTag("report-viewer-step").assertTextContains("Step 2 · Failed", substring = true)
+            onNodeWithTag("report-inspect-back").assertIsEnabled().performClick()
+            onNodeWithTag("report-inspect-first").performClick()
+            onNodeWithTag("report-viewer-step").assertTextContains("Step 2 · Succeeded", substring = true)
+            onNodeWithTag("report-inspect-back").performClick()
+
+            onNodeWithTag("report-compare-open").performClick()
+            onNodeWithTag("report-inspect-second").performClick()
+            onNodeWithTag("report-viewer-step").assertTextContains("Step 1 · Succeeded", substring = true)
+            onNodeWithTag("report-viewer-next").assertIsNotEnabled()
+            onNodeWithTag("report-inspect-back").performClick()
+            onNodeWithTag("report-compare-back").performClick()
+            onNodeWithTag("report-viewer-step").assertTextContains("Step 2 · Succeeded", substring = true)
+            onNodeWithTag("report-inspect-second").assertDoesNotExist()
+            runOnIdle { assertEquals(4, calls) }
+        }
+
     @Test fun backIsRestoredAfterReadingTheReplacement() = backAfterReplacement(
         finish = { ReportFileSelection.Bytes(file(OperationStepOutcome.Succeeded, workflow, OperationStatus.Cancelled).encodeToByteArray()) },
         expectedSecondStatus = "Cancelled",
